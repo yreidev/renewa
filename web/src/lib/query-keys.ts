@@ -1,0 +1,22 @@
+export const queryKeys = {
+  systemStatus: ["system", "status"] as const,
+  systemSettings: ["system", "settings"] as const,
+  me: ["auth", "me"] as const,
+  dashboard: ["dashboard", "summary"] as const,
+  rates: ["rates"] as const,
+  assets: (filters?: { kind?: string; status?: string; category?: string; search?: string }) =>
+    ["assets", filters ?? {}] as const,
+  assetDetail: (id: string) => ["assets", "detail", id] as const,
+  calendar: (year: number, month: number) => ["calendar", year, month] as const,
+  monitors: ["monitors"] as const,
+  notificationChannels: ["notifications", "channels"] as const,
+  notificationRules: ["notifications", "rules"] as const,
+  notificationLogs: ["notifications", "logs"] as const,
+  shares: ["shares"] as const,
+  aiConfig: ["agent", "config"] as const,
+  proposals: (status: "pending" | "all" = "pending") => ["inbox", "proposals", status] as const,
+  mailSources: ["integrations", "mail-sources"] as const,
+  telegram: ["integrations", "telegram"] as const,
+  publicWall: (slug: string) => ["public", "wall", slug] as const,
+  publicVpsCard: (slug: string) => ["public", "vps-card", slug] as const,
+};

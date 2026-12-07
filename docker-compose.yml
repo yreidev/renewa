@@ -1,0 +1,34 @@
+services:
+  renewa:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # image: ghcr.io/your-org/renewa:latest
+    container_name: renewa
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      # Tip: Run `mkdir -p ./data && chown 1000:1000 ./data` before first startup so permissions match UID 1000 (`renewa`)
+      - ./data:/app/data
+    environment:
+      TZ: ${TZ:-Asia/Taipei}
+      # Generate with: openssl rand -hex 32
+      # If left empty, Renewa auto-generates and persists /app/data/.encryption_key (0600) on first boot.
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # Optional external URL for public share links & Telegram webhooks (e.g. https://renewa.example.com)
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      # Set true when deployed behind HTTPS reverse proxy
+      # COOKIE_SECURE: "true"
+      # Enable sandbox demo mode (seeds demo@renewa.local / renewa-demo and resets periodically)
+      # DEMO_MODE: "false"
+      # DEMO_RESET_CRON: "0 */6 * * *"
+      # Set true ONLY if you explicitly want Pulse / SSL / webhook probing against private LAN hosts
+      # ALLOW_PRIVATE_NETWORK_MONITORING: "false"
+      # LOG_LEVEL: "info"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
