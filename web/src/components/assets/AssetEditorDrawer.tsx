@@ -340,7 +340,7 @@ export function AssetEditorDrawer({
                 iconUrl={iconUrl}
                 size="sm"
               />
-              {editingAsset ? `编辑资产 · ${editingAsset.name}` : "新增数字资产"}
+              {editingAsset ? `编辑 · ${editingAsset.name}` : "添加订阅 / 资产"}
             </Drawer.Heading>
           </Drawer.Header>
 
@@ -348,7 +348,7 @@ export function AssetEditorDrawer({
             {/* Section 1: Identity & Type */}
             <div className="flex flex-col gap-3">
               <div className="text-xs font-semibold tracking-wider text-muted uppercase">
-                基础信息与资产形态
+                基本信息
               </div>
 
               <IconPickerStrip
@@ -435,7 +435,7 @@ export function AssetEditorDrawer({
                 </TextField>
 
                 <div className="flex flex-col gap-1.5">
-                  <Label>品牌微光色</Label>
+                  <Label>主题色</Label>
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {BRAND_COLOR_PRESETS.map((c) => (
                       <button
@@ -492,7 +492,7 @@ export function AssetEditorDrawer({
                   onChange={setAmountMajor}
                   isDisabled={billingMode === "free"}
                 >
-                  <Label>原币种金额</Label>
+                  <Label>金额</Label>
                   <Input variant="secondary" placeholder="19.99" />
                 </TextField>
 
@@ -530,7 +530,7 @@ export function AssetEditorDrawer({
                     value={cycleCount}
                     onChange={(v) => setCycleCount(Number.isFinite(v) && v ? v : 1)}
                   >
-                    <Label>每 N 单位</Label>
+                    <Label>每隔</Label>
                     <NumberField.Group>
                       <NumberField.DecrementButton />
                       <NumberField.Input />
@@ -544,7 +544,7 @@ export function AssetEditorDrawer({
                     value={cycleUnit}
                     onChange={(v) => setCycleUnit(String(v ?? "month") as CycleUnit)}
                   >
-                    <Label>周期单位</Label>
+                    <Label>时间单位</Label>
                     <Select.Trigger>
                       <Select.Value />
                       <Select.Indicator />
@@ -564,11 +564,11 @@ export function AssetEditorDrawer({
               ) : null}
 
               <div className="grid gap-3 sm:grid-cols-3">
-                <RenewaDatePicker label="起算日" value={startedAt} onChange={setStartedAt} />
+                <RenewaDatePicker label="开始日期" value={startedAt} onChange={setStartedAt} />
                 <RenewaDatePicker label="下次续费日" value={nextRenewalAt} onChange={setNextRenewalAt} />
                 <RenewaDatePicker
-                  label="防反薅退订截止日"
-                  description="试用/待取消连催提醒"
+                  label="最晚退订日"
+                  description="试用到期前提醒取消"
                   value={cancelByAt}
                   onChange={setCancelByAt}
                 />
@@ -580,7 +580,7 @@ export function AssetEditorDrawer({
                     <Switch.Control>
                       <Switch.Thumb />
                     </Switch.Control>
-                    开启自动续费（扣费前提醒并纳入 Watchdog 吃灰检测）
+                    开启自动续费（到期前发送提醒）
                   </Switch.Content>
                 </Switch>
               </div>
@@ -593,7 +593,7 @@ export function AssetEditorDrawer({
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-accent uppercase">
                     <Server className="size-3.5" />
-                    VPS 深度档案（实时剩余价值与出机名片数据源）
+                    VPS 服务器配置（选填，用于计算剩余价值与转让卡片）
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -693,7 +693,7 @@ export function AssetEditorDrawer({
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-success uppercase">
                     <Globe className="size-3.5" />
-                    域名 RDAP 与 TLS 证书自动同步配置
+                    域名与 SSL 证书到期自动同步
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">

@@ -145,9 +145,9 @@ export function AssetsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">多态资产账本</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">全部资产</h1>
           <p className="mt-0.5 text-xs text-muted">
-            当前筛选 {items.length} 项 · 月均合计{" "}
+            当前共 {items.length} 项 · 月均合计{" "}
             <MoneyText
               amountMinor={filteredMonthlyTotal}
               currency={primaryCurrency}
@@ -158,11 +158,11 @@ export function AssetsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" onPress={() => openAgent()}>
             <Sparkles className="size-3.5" />
-            AI 解析录入
+            AI 识单添加
           </Button>
           <Button size="sm" variant="primary" onPress={openCreate}>
             <Plus className="size-3.5" />
-            新增资产
+            手动添加
           </Button>
         </div>
       </div>

@@ -96,7 +96,7 @@ export function VpsTradeCardModal({ asset, primaryCurrency, onClose }: VpsTradeC
             <Modal.Icon className="bg-accent-soft text-accent-soft-foreground">
               <CreditCard className="size-5" />
             </Modal.Icon>
-            <Modal.Heading>生成 VPS 出机剩余价值名片</Modal.Heading>
+            <Modal.Heading>生成 VPS 转让分享卡片</Modal.Heading>
           </Modal.Header>
 
           <Modal.Body className="flex flex-col gap-4">
@@ -120,7 +120,7 @@ export function VpsTradeCardModal({ asset, primaryCurrency, onClose }: VpsTradeC
                 {shareUrl ? (
                   <div className="flex flex-col gap-3 rounded-2xl border border-success/40 bg-success-soft/20 p-4">
                     <div className="text-sm font-semibold text-success-soft-foreground">
-                      出机名片已生成，免登录可公开访问
+                      转让卡片已生成，无需登录即可公开访问
                     </div>
                     <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs">
                       <span className="min-w-0 flex-1 truncate">{shareUrl}</span>
@@ -185,7 +185,7 @@ export function VpsTradeCardModal({ asset, primaryCurrency, onClose }: VpsTradeC
                           <Switch.Control>
                             <Switch.Thumb />
                           </Switch.Control>
-                          脱敏隐藏 IP 后两段
+                          隐藏 IP 地址后两段
                         </Switch.Content>
                       </Switch>
                       <Switch isSelected={showPulse} onChange={setShowPulse} size="sm">
@@ -193,7 +193,7 @@ export function VpsTradeCardModal({ asset, primaryCurrency, onClose }: VpsTradeC
                           <Switch.Control>
                             <Switch.Thumb />
                           </Switch.Control>
-                          展示在线率脉冲条
+                          显示近 24 小时在线率
                         </Switch.Content>
                       </Switch>
                     </div>
@@ -216,7 +216,7 @@ export function VpsTradeCardModal({ asset, primaryCurrency, onClose }: VpsTradeC
                 {({ isPending }) => (
                   <>
                     {isPending && <Spinner color="current" size="sm" />}
-                    生成公开名片
+                    生成分享卡片
                   </>
                 )}
               </Button>

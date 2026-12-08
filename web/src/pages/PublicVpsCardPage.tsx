@@ -88,10 +88,10 @@ export function PublicVpsCardPage({ slug }: { slug: string }) {
       <div className="mx-auto max-w-3xl">
         {/* Top Hardware Bezel Header */}
         <div className="mb-4 flex items-center justify-between border-b border-dashed border-foreground/22 pb-3">
-          <div className="flex items-center gap-2.5 font-mono text-xs text-muted">
+          <div className="flex items-center gap-2.5 text-xs text-muted">
             <span className="size-2.5 rounded-full bg-[var(--signal-orange)]" />
-            <span className="font-semibold text-foreground">RENEWA // RESALE PASS STUB</span>
-            <span className="hidden sm:inline">· 实时汇率折算二手出机名片</span>
+            <span className="font-semibold text-foreground">Renewa</span>
+            <span>· VPS 配置与剩余价值卡片</span>
           </div>
           <Button
             isIconOnly
@@ -190,7 +190,7 @@ export function PublicVpsCardPage({ slug }: { slug: string }) {
                   <div className="mb-1.5 flex items-center justify-between font-mono text-[11px] text-[var(--pass-anodized-muted)]">
                     <span className="inline-flex items-center gap-1.5 text-[var(--pass-anodized-ink)]">
                       <Activity className="size-3.5 text-[#4ADE80]" />
-                      PULSE 24H · {MONITOR_STATE_META[card.pulse.state].label}
+                      近 24 小时在线率 · {MONITOR_STATE_META[card.pulse.state].label}
                     </span>
                     <span>
                       {card.pulse.uptime24hPercent !== null
@@ -240,8 +240,8 @@ export function PublicVpsCardPage({ slug }: { slug: string }) {
           {/* Right Perforated Tear-Off Valuation Stub */}
           <div className="pass-stub-divider flex flex-col justify-between gap-4 p-6">
             <div>
-              <div className="font-mono text-[11px] text-[var(--pass-anodized-muted)]">
-                REALTIME EQUITY // 核算日 {val.asOfDate}
+              <div className="text-[11px] text-[var(--pass-anodized-muted)]">
+                当前剩余价值 · 计算日期 {val.asOfDate}
               </div>
               <div className="mt-1.5 font-mono text-3xl font-normal tracking-tight text-[#F59E0B] tabular-nums">
                 {formatMoneySafe(val.remainingValuePrimaryMinor, val.primaryCurrency)}

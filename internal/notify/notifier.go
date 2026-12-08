@@ -679,7 +679,7 @@ func (s *Service) ScanAndDispatchReminders(ctx context.Context) (int, error) {
 					_ = s.NotifyUser(ctx, NotifyPayload{
 						UserID:    u.ID,
 						EventType: "cancel_by_reminder",
-						Title:     fmt.Sprintf("⚠️ 试用防反薅提醒：%s（最晚退订剩 %d 天）", a.Name, days),
+						Title:     fmt.Sprintf("⚠️ 试用退订提醒：%s（最晚退订剩 %d 天）", a.Name, days),
 						Body:      fmt.Sprintf("资产「%s」最晚取消截止日为 %s，逾期将扣费 %s，请及时处理。", a.Name, *a.CancelByAt, ledger.FormatMoney(a.AmountMinor, a.Currency)),
 						AssetID:   &aID,
 						DedupeKey: fmt.Sprintf("cancelby:%s:%s:d%d", a.ID, *a.CancelByAt, days),

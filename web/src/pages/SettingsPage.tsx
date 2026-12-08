@@ -14,9 +14,9 @@ export function SettingsPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">系统与集成设置</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">设置</h1>
         <p className="mt-0.5 text-xs text-muted">
-          管理多币种汇率、7 类通知渠道、AI BYOK 模型、Telegram 双向 Bot、IMAP 账单抓取、公开分享与数据导入导出
+          管理账号偏好、多币种汇率、到期通知渠道、AI 模型密钥、Telegram 机器人与数据备份
         </p>
       </div>
 
@@ -51,21 +51,21 @@ export function SettingsPage() {
             <Tabs.Tab id="ai">
               <span className="inline-flex items-center gap-1.5">
                 <Cpu className="size-3.5" />
-                AI BYOK
+                AI 模型
               </span>
               <Tabs.Indicator />
             </Tabs.Tab>
             <Tabs.Tab id="integrations">
               <span className="inline-flex items-center gap-1.5">
                 <Bot className="size-3.5" />
-                TG / 邮箱接入
+                Telegram 与邮箱
               </span>
               <Tabs.Indicator />
             </Tabs.Tab>
             <Tabs.Tab id="shares">
               <span className="inline-flex items-center gap-1.5">
                 <Share2 className="size-3.5" />
-                分享与迁移
+                分享与备份
               </span>
               <Tabs.Indicator />
             </Tabs.Tab>

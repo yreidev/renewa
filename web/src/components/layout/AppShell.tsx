@@ -43,12 +43,12 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 
 const NAV_ITEMS = [
-  { to: "/", label: "总览仪表盘", icon: LayoutDashboard, exact: true },
-  { to: "/assets", label: "资产账本", icon: Server, exact: false },
+  { to: "/", label: "首页概览", icon: LayoutDashboard, exact: true },
+  { to: "/assets", label: "全部资产", icon: Server, exact: false },
   { to: "/calendar", label: "续费日历", icon: CalendarDays, exact: false },
-  { to: "/pulse", label: "Pulse 拨测", icon: Activity, exact: false },
-  { to: "/inbox", label: "收件箱", icon: Inbox, exact: false },
-  { to: "/settings", label: "系统设置", icon: Settings, exact: false },
+  { to: "/pulse", label: "在线监控", icon: Activity, exact: false },
+  { to: "/inbox", label: "待确认", icon: Inbox, exact: false },
+  { to: "/settings", label: "设置", icon: Settings, exact: false },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -182,10 +182,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ImagePlus className="size-6" />
             </div>
             <div className="text-base font-semibold text-foreground">
-              松开 PDF 账单或多张票据截图装入磁带解析舱
+              松开即可用 AI 识别账单或截图
             </div>
             <p className="text-xs text-muted">
-              支持多图批量拖入、PDF 电子发票与扫描件账单，自动提取并生成带候选图标的待盖章副券
+              支持多张图片与 PDF 账单，识别结果需你确认后才会保存
             </p>
           </div>
         </div>
@@ -196,8 +196,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="border-b border-border/80 bg-surface-secondary/75 px-4 py-1.5 text-xs sm:px-7">
           <div className="mx-auto flex max-w-[1392px] flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] text-muted">
-              <strong className="font-semibold text-foreground">DEMO_SANDBOX //</strong>{" "}
-              演示实例已禁用外发通知与私网拨测，数据定时自动复位
+              <strong className="font-semibold text-foreground">演示模式 ·</strong>{" "}
+              已关闭外部通知与内网检测，演示数据定时自动重置
             </span>
             <button
               type="button"
@@ -210,7 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : (
                 <RotateCcw className="size-3" />
               )}
-              复位演示数据
+              重置演示数据
             </button>
           </div>
         </div>
@@ -238,7 +238,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-hidden="true"
               />
               <span className="font-mono text-sm font-semibold tracking-wider text-foreground sm:text-[15px]">
-                RENEWA <span className="hidden text-muted 2xl:inline">// FIELD PASSBOOK</span>
+                RENEWA
               </span>
             </Link>
 
@@ -326,7 +326,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : (
                 <Eye className="size-3.5 text-muted" />
               )}
-              <span className="hidden sm:inline">隐私打码: {privacyMode ? "ON" : "OFF"}</span>
+              <span className="hidden sm:inline">{privacyMode ? "已隐藏金额" : "隐藏金额"}</span>
             </button>
 
             {/* Theme Switcher */}
@@ -344,14 +344,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   selectedKeys={new Set([theme ?? "light"])}
                   onAction={(key) => setTheme(String(key) as AppThemeMode)}
                 >
-                  <Dropdown.Item id="light" textValue="暖砂票夹浅色">
+                  <Dropdown.Item id="light" textValue="浅色模式">
                     <Sun className="size-4 text-muted" />
-                    <Label>暖砂票夹（浅色）</Label>
+                    <Label>浅色模式</Label>
                     <Dropdown.ItemIndicator />
                   </Dropdown.Item>
-                  <Dropdown.Item id="dark" textValue="阳极黑铝深色">
+                  <Dropdown.Item id="dark" textValue="深色模式">
                     <Moon className="size-4 text-muted" />
-                    <Label>阳极黑铝（深色）</Label>
+                    <Label>深色模式</Label>
                     <Dropdown.ItemIndicator />
                   </Dropdown.Item>
                   <Dropdown.Item id="system" textValue="跟随系统">
@@ -399,8 +399,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="braun-keycap inline-flex h-8 cursor-pointer items-center gap-1 rounded-[7px] px-2.5 font-mono text-xs font-semibold whitespace-nowrap transition-transform sm:gap-1.5 sm:px-3"
             >
               <span>⌘K</span>
-              <span className="sm:hidden">录入</span>
-              <span className="hidden sm:inline">投递票据</span>
+              <span className="sm:hidden">AI</span>
+              <span className="hidden sm:inline">AI 记账</span>
             </button>
           </div>
         </div>
@@ -414,7 +414,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Drawer.Header>
               <Drawer.Heading className="flex items-center gap-2 font-mono text-sm">
                 <span className="size-2.5 rounded-full bg-[var(--signal-orange)]" />
-                RENEWA // PASSBOOK
+                RENEWA
               </Drawer.Heading>
             </Drawer.Header>
             <Drawer.Body className="flex flex-col justify-between gap-6">

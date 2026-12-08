@@ -58,7 +58,7 @@ export function InboxPage() {
       setQueuedAttachments([]);
       void queryClient.invalidateQueries({ queryKey: ["inbox"] });
     },
-    onError: (err) => toast.danger(err instanceof Error ? err.message : "多模态解析失败"),
+    onError: (err) => toast.danger(err instanceof Error ? err.message : "识别失败"),
   });
 
   const watchdogMutation = useMutation({
@@ -129,9 +129,9 @@ export function InboxPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Agent 待确认收件箱</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">待确认账单</h1>
           <p className="mt-0.5 text-xs text-muted">
-            集中审核来自 Web 拖拽、⌘K 副驾、Telegram 转发、IMAP/Webhook 邮件与 Watchdog 巡检的结构化变更提案（Human-in-the-loop）
+            从截图、PDF 账单、邮件或 Telegram 识别出的新增与变更都会先列在这里，核对无误并点击确认后才会正式保存
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -144,13 +144,13 @@ export function InboxPage() {
             {({ isPending }) => (
               <>
                 {isPending ? <Spinner color="current" size="sm" /> : <ShieldAlert className="size-3.5" />}
-                立即执行吃灰 VPS 与防反薅巡检
+                检查闲置服务器与即将到期试用
               </>
             )}
           </Button>
           <Button size="sm" variant="primary" onPress={() => openAgent()}>
             <Sparkles className="size-3.5" />
-            打开 ⌘K 智能副驾
+            打开 AI 助手 (⌘K)
           </Button>
         </div>
       </div>
@@ -161,7 +161,7 @@ export function InboxPage() {
           <Card.Header className="pb-2">
             <Card.Title className="flex items-center gap-2 text-sm">
               <ShieldAlert className="size-4 text-warning" />
-              Watchdog 主动巡检简报
+              闲置与到期检查结果
             </Card.Title>
             <Card.Description className="text-xs text-foreground">
               {watchdogResult.summary}
@@ -232,9 +232,9 @@ export function InboxPage() {
         <Card.Content className="flex flex-col gap-3 py-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-foreground">
-              快速投递账单文本 / PDF 电子发票 / 多张截图批量解析（自动去重匹配已有资产）
+              上传账单文件或粘贴文本识别（自动匹配已有记录避免重复）
             </span>
-            <span className="text-[11px] text-muted">支持扫描件 PDF · 生成后需人工确认入库</span>
+            <span className="text-[11px] text-muted">支持图片、PDF 账单与扫描件 · 需人工确认后保存</span>
           </div>
           <TextArea
             fullWidth
@@ -336,8 +336,8 @@ export function InboxPage() {
                 <>
                   {isPending ? <Spinner color="current" size="sm" /> : <Sparkles className="size-3.5" />}
                   {queuedAttachments.length > 0
-                    ? `解析全部 (${queuedAttachments.length} 个附件) 为提案`
-                    : "解析为待确认提案"}
+                    ? `开始识别 (${queuedAttachments.length} 个文件)`
+                    : "开始识别"}
                 </>
               )}
             </Button>
@@ -386,10 +386,10 @@ export function InboxPage() {
           <EmptyState className="flex flex-col items-center justify-center gap-2 text-center">
             <Inbox className="size-8 text-muted" />
             <div className="text-sm font-medium text-foreground">
-              {statusFilter === "pending" ? "收件箱已清空，暂无待审核提案" : "暂无历史提案记录"}
+              {statusFilter === "pending" ? "暂无待确认的账单记录" : "暂无历史记录"}
             </div>
             <p className="text-xs text-muted">
-              你可以在上方粘贴邮件文本、拖入账单截图，或配置 Telegram Bot / IMAP 自动抓取账单。
+              你可以在上方粘贴账单文本、上传 PDF / 截图，或配置 Telegram 机器人与邮箱自动接收账单。
             </p>
           </EmptyState>
         </Card>

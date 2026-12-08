@@ -77,34 +77,33 @@ export function PassTicketCard({
       ? Math.max(4, Math.min(96, Math.round(((30 - Math.min(Math.max(daysLeft, 0), 30)) / 30) * 100)))
       : 50;
 
-  const modCode = `MOD-${String(index + 1).padStart(2, "0")}`;
   const slotRole =
     asset.status === "trialing"
-      ? "TRIAL GUARD · 防反薅"
+      ? "试用期提醒"
       : asset.costShares.length > 0
-        ? `${asset.costShares.length + 1}-CH SHARE · 合租车`
+        ? `${asset.costShares.length + 1} 人合租`
         : asset.kind === "vps"
-          ? [asset.vpsProfile?.regionCode, asset.vpsProfile?.routeTags?.[0]]
+          ? [asset.providerName, asset.vpsProfile?.regionCode, asset.vpsProfile?.routeTags?.[0]]
               .filter(Boolean)
-              .join(" · ") || "VPS NODE"
+              .join(" · ") || "VPS 服务器"
           : asset.providerName || ASSET_KIND_LABELS[asset.kind];
 
   const monitor = asset.monitorSummary;
   const topRightReadout = monitor
     ? monitor.currentState === "down"
-      ? `${monitor.type.toUpperCase()} OFFLINE`
+      ? `${monitor.type.toUpperCase()} 离线`
       : [
           monitor.type.toUpperCase(),
           monitor.avgLatencyMs !== null ? `${Math.round(monitor.avgLatencyMs)}ms` : null,
-          monitor.uptime24h !== null ? `${monitor.uptime24h.toFixed(0)}%` : "UP",
+          monitor.uptime24h !== null ? `${monitor.uptime24h.toFixed(0)}%` : "在线",
         ]
           .filter(Boolean)
           .join(" · ")
     : asset.status !== "active"
       ? statusMeta.label
       : asset.autoRenew
-        ? "AUTO-RENEW"
-        : "MANUAL";
+        ? "自动续费"
+        : "手动续费";
 
   const cycleShort = formatCycle(asset.billingMode, asset.cycleUnit, asset.cycleCount).replace(
     /^每/,
@@ -133,11 +132,9 @@ export function PassTicketCard({
       <div className="flex min-w-0 flex-col justify-between gap-3 p-4.5 sm:p-5">
         <div>
           <div
-            className={`flex items-center justify-between gap-2 font-mono text-[11px] ${mutedTextClass}`}
+            className={`flex items-center justify-between gap-2 text-[11px] ${mutedTextClass}`}
           >
-            <span className="truncate">
-              {modCode} // {slotRole}
-            </span>
+            <span className="truncate">{slotRole}</span>
             <span
               className={`shrink-0 ${
                 monitor?.currentState === "down" || isCoral
@@ -195,7 +192,7 @@ export function PassTicketCard({
             ) : asset.costShares.length > 0 && asset.costShareSummary ? (
               <>
                 <span className="truncate">
-                  分摊回血{" "}
+                  合租分摊{" "}
                   <MoneyText
                     amountMinor={asset.costShareSummary.totalSharedPrimaryMinor}
                     currency={primaryCurrency}
@@ -216,7 +213,7 @@ export function PassTicketCard({
                 </span>
                 <span className="shrink-0">
                   {asset.cancelByAt
-                    ? `退订死线 ${asset.cancelByAt}`
+                    ? `最晚退订 ${asset.cancelByAt}`
                     : asset.nextRenewalAt
                       ? `续费 ${asset.nextRenewalAt}`
                       : "一次性买断"}
@@ -275,8 +272,8 @@ export function PassTicketCard({
       <div className="pass-stub-divider flex flex-col justify-between gap-2.5 p-4 sm:p-4.5">
         {asset.kind === "vps" && asset.remainingValue?.isCalculable ? (
           <>
-            <div className={`font-mono text-[11px] whitespace-nowrap ${mutedTextClass}`}>
-              二手残值副券 ({asset.remainingValue.remainingDays}天)
+            <div className={`text-[11px] whitespace-nowrap ${mutedTextClass}`}>
+              剩余价值（剩 {asset.remainingValue.remainingDays} 天）
             </div>
             <MoneyText
               amountMinor={asset.remainingValue.remainingValuePrimaryMinor}
@@ -295,7 +292,7 @@ export function PassTicketCard({
                   }`}
                 >
                   <CreditCard className="size-3.5" />
-                  撕出机名片 ↗
+                  生成转让卡 ↗
                 </button>
               ) : (
                 <Link
@@ -305,7 +302,7 @@ export function PassTicketCard({
                     isAnodized ? "text-[var(--pass-anodized-ink)]" : "text-foreground"
                   }`}
                 >
-                  撕出脱敏名片 ↗
+                  查看详情 ↗
                 </Link>
               )}
               {onEdit ? (
@@ -340,8 +337,8 @@ export function PassTicketCard({
           </>
         ) : asset.status === "trialing" || (cancelDaysLeft !== null && cancelDaysLeft <= 7) ? (
           <>
-            <div className={`font-mono text-[11px] whitespace-nowrap ${mutedTextClass}`}>
-              最晚退订死线
+            <div className={`text-[11px] whitespace-nowrap ${mutedTextClass}`}>
+              最晚退订日
             </div>
             <div className="font-mono text-2xl tracking-tight text-accent">
               {cancelDaysLeft !== null
@@ -358,7 +355,7 @@ export function PassTicketCard({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
                 >
-                  拨杆去解约
+                  前往退订
                   <ExternalLink className="size-3" />
                 </a>
               ) : (
@@ -367,7 +364,7 @@ export function PassTicketCard({
                   params={{ assetId: asset.id }}
                   className="font-medium text-accent hover:underline"
                 >
-                  查看退订死线 →
+                  查看详情 →
                 </Link>
               )}
               {onEdit ? (
@@ -384,12 +381,12 @@ export function PassTicketCard({
           </>
         ) : asset.costShares.length > 0 ? (
           <>
-            <div className={`font-mono text-[11px] whitespace-nowrap ${mutedTextClass}`}>
-              席位打孔 · {paidShares}结/{unpaidShares}欠
+            <div className={`text-[11px] whitespace-nowrap ${mutedTextClass}`}>
+              合租分摊 · {paidShares}已收 / {unpaidShares}待收
             </div>
-            <div className="grid grid-cols-2 gap-1 font-mono text-[11px]">
+            <div className="grid grid-cols-2 gap-1 text-[11px]">
               <span className="truncate rounded bg-surface/75 px-1.5 py-0.5 text-center text-foreground">
-                CH1 自用
+                我自己
               </span>
               {asset.costShares.slice(0, 3).map((s) => {
                 const isPaid = s.paidStatus === "paid";
@@ -404,7 +401,7 @@ export function PassTicketCard({
                     title={s.memberName}
                   >
                     {s.memberName.slice(0, 3)}
-                    {isPaid ? "✓" : "欠"}
+                    {isPaid ? "✓" : "待收"}
                   </span>
                 );
               })}
@@ -417,7 +414,7 @@ export function PassTicketCard({
                   unpaidShares > 0 ? "text-accent" : "text-foreground"
                 }`}
               >
-                {unpaidShares > 0 ? "记收款或催缴 →" : "席位分摊账本 →"}
+                {unpaidShares > 0 ? "管理收款 →" : "分摊详情 →"}
               </Link>
               {onEdit ? (
                 <button
@@ -433,8 +430,8 @@ export function PassTicketCard({
           </>
         ) : (
           <>
-            <div className={`font-mono text-[11px] whitespace-nowrap ${mutedTextClass}`}>
-              {asset.nextRenewalAt ? `扣费日 ${asset.nextRenewalAt.slice(5)}` : "买断 / 长期"}
+            <div className={`text-[11px] whitespace-nowrap ${mutedTextClass}`}>
+              {asset.nextRenewalAt ? `下次续费 ${asset.nextRenewalAt.slice(5)}` : "买断 / 长期"}
             </div>
             <div
               className={`font-mono text-2xl tracking-tight ${
@@ -455,7 +452,7 @@ export function PassTicketCard({
                   isAnodized ? "text-[var(--pass-anodized-ink)]" : "text-foreground"
                 }`}
               >
-                票据档案 →
+                查看详情 →
               </Link>
               {onEdit ? (
                 <div className="flex items-center gap-0.5">

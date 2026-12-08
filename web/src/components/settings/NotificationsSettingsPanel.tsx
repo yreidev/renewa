@@ -299,7 +299,7 @@ export function NotificationsSettingsPanel() {
         <Card.Header>
           <Card.Title className="text-sm">全局提醒规则与免打扰窗口</Card.Title>
           <Card.Description className="text-xs">
-            确定性调度器按规则幂等推送，支持到期前多阶段提醒、试用防反薅连催与 Pulse 离线阈值告警
+            按设定天数自动发送续费提醒、试用到期退订提醒与离线告警（同一事件不会重复打扰）
           </Card.Description>
         </Card.Header>
         <Card.Content className="flex flex-col gap-4">
@@ -310,7 +310,7 @@ export function NotificationsSettingsPanel() {
             </TextField>
 
             <TextField fullWidth value={cancelDaysRaw} onChange={setCancelDaysRaw}>
-              <Label>试用退订防反薅连催（天）</Label>
+              <Label>试用到期提前提醒（天）</Label>
               <Input variant="secondary" placeholder="3, 2, 1, 0" />
             </TextField>
 
@@ -322,7 +322,7 @@ export function NotificationsSettingsPanel() {
               value={failureThreshold}
               onChange={(v) => setFailureThreshold(Number.isFinite(v) && v ? v : 3)}
             >
-              <Label>拨测连续失败告警次数</Label>
+              <Label>连续离线几次发送告警</Label>
               <NumberField.Group>
                 <NumberField.DecrementButton />
                 <NumberField.Input />

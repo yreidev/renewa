@@ -295,36 +295,36 @@ export function ProposalDiffCard({
       return api.approveProposal(proposal.id, overridePayload);
     },
     onSuccess: (res) => {
-      toast.success("提案已确认并安全写入账本");
+      toast.success("已确认并保存");
       invalidateAfterResolve();
       setEditing(false);
       onResolved?.(res.proposal);
     },
     onError: (err) => {
-      toast.danger(err instanceof Error ? err.message : "确认入库失败");
+      toast.danger(err instanceof Error ? err.message : "确认保存失败");
     },
   });
 
   const rejectMutation = useMutation({
     mutationFn: () => api.rejectProposal(proposal.id),
     onSuccess: (res) => {
-      toast.info("已忽略该提案");
+      toast.info("已忽略该条记录");
       invalidateAfterResolve();
       onResolved?.(res.proposal);
     },
     onError: (err) => {
-      toast.danger(err instanceof Error ? err.message : "忽略提案失败");
+      toast.danger(err instanceof Error ? err.message : "忽略失败");
     },
   });
 
   const statusChip =
     proposal.status === "approved"
-      ? { label: "已确认入库", color: "success" as const }
+      ? { label: "已保存", color: "success" as const }
       : proposal.status === "rejected"
         ? { label: "已忽略", color: "default" as const }
         : proposal.status === "expired"
           ? { label: "已过期", color: "warning" as const }
-          : { label: "待人工确认", color: "accent" as const };
+          : { label: "待确认", color: "accent" as const };
 
   return (
     <Card
@@ -346,7 +346,7 @@ export function ProposalDiffCard({
               variant="soft"
               size="sm"
             >
-              置信度 {confidencePct}%
+              准确度 {confidencePct}%
             </Chip>
           </div>
           <div className="flex items-center gap-2">
@@ -397,10 +397,10 @@ export function ProposalDiffCard({
         ) : null}
         <div className="overflow-hidden rounded-xl border border-border bg-background/60">
           <div className="grid grid-cols-[110px_1fr] border-b border-border bg-surface-secondary/60 px-3 py-1.5 text-[11px] font-medium text-muted sm:grid-cols-[130px_1fr_20px_1fr]">
-            <span>字段</span>
-            <span className="hidden sm:block">变更前</span>
+            <span>项目</span>
+            <span className="hidden sm:block">原内容</span>
             <span className="hidden sm:block" />
-            <span>拟写入值</span>
+            <span>识别结果</span>
           </div>
           <div className="divide-y divide-border/60">
             {diffRows.map((row) => (
@@ -450,7 +450,7 @@ export function ProposalDiffCard({
               className="inline-flex items-center gap-1 text-xs text-muted hover:text-foreground"
             >
               {showRaw ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-              {showRaw ? "收起原始输入摘录" : "查看原始输入摘录"}
+              {showRaw ? "收起识别原文" : "查看识别原文"}
             </button>
             {showRaw ? (
               <pre className="mt-2 max-h-40 overflow-auto rounded-lg border border-border bg-background p-2.5 font-mono text-[11px] whitespace-pre-wrap text-muted">
@@ -473,7 +473,7 @@ export function ProposalDiffCard({
                 isDisabled={approveMutation.isPending || rejectMutation.isPending}
               >
                 <Edit3 className="size-3.5" />
-                {editing ? "收起微调" : "微调字段"}
+                {editing ? "完成修改" : "修改内容"}
               </Button>
             )}
           </div>
@@ -506,7 +506,7 @@ export function ProposalDiffCard({
                    ) : (
                      <Check className="size-3.5" />
                    )}
-                   盖章入库
+                   确认保存
                  </>
               )}
             </Button>

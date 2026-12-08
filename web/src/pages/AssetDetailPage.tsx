@@ -184,7 +184,7 @@ export function AssetDetailPage({ assetId }: { assetId: string }) {
               {({ isPending }) => (
                 <>
                   {isPending ? <Spinner color="current" size="sm" /> : <RefreshCw className="size-3.5" />}
-                  顺延一周期
+                  续费一周期
                 </>
               )}
             </Button>
@@ -192,12 +192,12 @@ export function AssetDetailPage({ assetId }: { assetId: string }) {
           {asset.status !== "archived_sold" ? (
             <Button size="sm" variant="secondary" onPress={() => setDisposeOpen(true)}>
               <Archive className="size-3.5" />
-              二手出机归档
+              转让 / 归档
             </Button>
           ) : null}
           <Button size="sm" variant="primary" onPress={() => setEditOpen(true)}>
             <Edit3 className="size-3.5" />
-            编辑档案
+            编辑
           </Button>
           <Button
             isIconOnly
@@ -284,13 +284,13 @@ export function AssetDetailPage({ assetId }: { assetId: string }) {
               </div>
             </div>
             <div>
-              <span className="text-muted">试用/退订防反薅截止日</span>
+              <span className="text-muted">最晚退订日</span>
               <div className="mt-0.5 font-mono font-medium text-warning-soft-foreground">
                 {asset.cancelByAt ?? "未设置"}
               </div>
             </div>
             <div>
-              <span className="text-muted">归档回血记录</span>
+              <span className="text-muted">转让回收记录</span>
               <div className="mt-0.5 font-medium text-foreground">
                 {asset.disposedAt && asset.disposedAmountMinor !== null && asset.disposedCurrency ? (
                   <>
@@ -402,9 +402,9 @@ export function AssetDetailPage({ assetId }: { assetId: string }) {
 
           <Card className="border border-accent/35 bg-gradient-to-br from-accent/10 via-surface to-surface lg:col-span-5">
             <Card.Header>
-              <Card.Title className="text-sm">实时二手剩余价值计算器</Card.Title>
+              <Card.Title className="text-sm">VPS 剩余价值计算</Card.Title>
               <Card.Description className="text-xs">
-                确定性 BigInt 精确折算，输入期望出价即可试算溢价/折价差额
+                按剩余天数与实时汇率自动折算，输入期望售价可查看溢价或折价金额
               </Card.Description>
             </Card.Header>
             <Card.Content className="flex flex-col gap-4">
@@ -475,7 +475,7 @@ export function AssetDetailPage({ assetId }: { assetId: string }) {
 
                   <Button size="sm" variant="primary" fullWidth onPress={() => setTradeCardOpen(true)}>
                     <CreditCard className="size-3.5" />
-                    一键生成脱敏出机名片分享页
+                    生成 VPS 转让分享卡片
                   </Button>
                 </>
               ) : (

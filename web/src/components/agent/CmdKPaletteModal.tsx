@@ -66,12 +66,12 @@ interface ChatTurn {
 }
 
 const NAV_COMMANDS = [
-  { id: "nav-dashboard", label: "Bento 总览仪表盘", to: "/", icon: LayoutDashboard, keywords: "home dashboard 首页 仪表盘" },
-  { id: "nav-assets", label: "多态资产账本", to: "/assets", icon: Server, keywords: "assets vps domain subscription 资产 订阅 服务器 域名" },
-  { id: "nav-calendar", label: "续费日历视图", to: "/calendar", icon: CalendarDays, keywords: "calendar renewal 日历 续费" },
-  { id: "nav-pulse", label: "Pulse 在线拨测面板", to: "/pulse", icon: Activity, keywords: "pulse monitor uptime ping 拨测 监控 在线" },
-  { id: "nav-inbox", label: "Agent 待确认收件箱", to: "/inbox", icon: Inbox, keywords: "inbox proposal agent 收件箱 提案 巡检" },
-  { id: "nav-settings", label: "设置中心（通知 / BYOK / 集成）", to: "/settings", icon: Settings, keywords: "settings notify ai telegram imap 汇率 导出 设置" },
+  { id: "nav-dashboard", label: "首页概览", to: "/", icon: LayoutDashboard, keywords: "home dashboard 首页 仪表盘 概览" },
+  { id: "nav-assets", label: "全部资产", to: "/assets", icon: Server, keywords: "assets vps domain subscription 资产 订阅 服务器 域名" },
+  { id: "nav-calendar", label: "续费日历", to: "/calendar", icon: CalendarDays, keywords: "calendar renewal 日历 续费" },
+  { id: "nav-pulse", label: "在线监控", to: "/pulse", icon: Activity, keywords: "pulse monitor uptime ping 拨测 监控 在线" },
+  { id: "nav-inbox", label: "待确认账单", to: "/inbox", icon: Inbox, keywords: "inbox proposal agent 收件箱 待确认 账单" },
+  { id: "nav-settings", label: "设置（通知 / AI 模型 / 汇率）", to: "/settings", icon: Settings, keywords: "settings notify ai telegram imap 汇率 导出 设置" },
 ] as const;
 
 const QUICK_PROMPTS = [
@@ -221,7 +221,7 @@ export function CmdKPaletteModal() {
       {
         id: assistantTurnId,
         role: "assistant",
-        content: "正在多模态解析账单并匹配已有资产...",
+        content: "正在识别账单内容并匹配已有记录...",
         streaming: true,
       },
     ]);
@@ -258,7 +258,7 @@ export function CmdKPaletteModal() {
         ),
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "多模态提取失败";
+      const msg = err instanceof Error ? err.message : "账单识别失败";
       setTurns((prev) =>
         prev.map((t) =>
           t.id === assistantTurnId
@@ -423,7 +423,7 @@ export function CmdKPaletteModal() {
                   }`}
                 >
                   <Search className="size-3.5" />
-                  快速跳转
+                  搜索跳转
                 </button>
                 <button
                   type="button"
@@ -435,7 +435,7 @@ export function CmdKPaletteModal() {
                   }`}
                 >
                   <Sparkles className="size-3.5" />
-                  AI 多模态副驾
+                  AI 记账助手
                 </button>
               </div>
 
@@ -584,10 +584,10 @@ export function CmdKPaletteModal() {
                       <div className="rounded-2xl border border-accent/25 bg-accent-soft/20 p-4">
                         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                           <Sparkles className="size-4 text-accent" />
-                          Human-in-the-loop 多模态智能副驾
+                          AI 记账与查账助手
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-muted">
-                          支持自然语言查账、粘贴 VPS 开通邮件/付款账单文本、输入商家页面 URL，或同时拖入/粘贴多张截图与 PDF 电子发票（含纯图片扫描件自动渲染识别）。所有变更均会先生成结构化 Diff 提案，经你确认后才会写入账本。
+                          直接用日常语言问开销（如“下个月要续费多少钱”），或上传 PDF 账单、多张付款截图、粘贴开通邮件。所有新增或修改都会先生成确认卡片，核对无误点“确认保存”后才会写入。
                         </p>
                       </div>
 
@@ -939,7 +939,7 @@ export function CmdKPaletteModal() {
                           onPress={() => setShowUrlBar((v) => !v)}
                         >
                           <Link2 className="size-3.5" />
-                          解析 URL
+                          解析网页链接
                         </Button>
                         <Button
                           size="sm"
@@ -952,7 +952,7 @@ export function CmdKPaletteModal() {
                           onPress={() => void handleDirectIngest()}
                         >
                           <Sparkles className="size-3.5" />
-                          提取提案
+                          识别账单
                         </Button>
                       </div>
 

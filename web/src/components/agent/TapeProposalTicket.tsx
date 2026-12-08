@@ -98,22 +98,22 @@ export function TapeProposalTicket({
       return api.approveProposal(proposal.id, overridePayload);
     },
     onSuccess: () => {
-      toast.success("已盖章确认并持久化图标写入账本");
+      toast.success("已确认并保存");
       invalidateAll();
     },
     onError: (err) => {
-      toast.danger(err instanceof Error ? err.message : "盖章入库失败");
+      toast.danger(err instanceof Error ? err.message : "保存失败");
     },
   });
 
   const rejectMutation = useMutation({
     mutationFn: (id: string) => api.rejectProposal(id),
     onSuccess: () => {
-      toast.info("已作废该待审提案");
+      toast.info("已忽略该待确认记录");
       invalidateAll();
     },
     onError: (err) => {
-      toast.danger(err instanceof Error ? err.message : "忽略提案失败");
+      toast.danger(err instanceof Error ? err.message : "忽略失败");
     },
   });
 
@@ -152,19 +152,19 @@ export function TapeProposalTicket({
       }
     } else {
       specParts.push(actionMeta.label);
-      specParts.push(`置信度 ${confidencePct}%`);
+      specParts.push(`准确度 ${confidencePct}%`);
     }
 
     return (
       <aside className="relative grid overflow-hidden rounded-2xl bg-surface-secondary sm:grid-cols-[minmax(0,1fr)_168px]">
         <div className="flex min-w-0 flex-col justify-between gap-3 p-4.5 sm:p-5">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-accent">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-accent">
               <span>
-                TAPE_IN #01 // {sourceLabel}待盖章副券
+                待确认账单 · 来自{sourceLabel}
               </span>
-              <span className="text-muted">
-                {pendingCount > 1 ? `队列共 ${pendingCount} 条` : `CONF ${confidencePct}%`}
+              <span className="font-normal text-muted">
+                {pendingCount > 1 ? `共 ${pendingCount} 条待确认` : `准确度 ${confidencePct}%`}
               </span>
             </div>
             <div className="mt-1 line-clamp-2 text-base font-medium leading-snug text-foreground sm:text-[17px]">
@@ -175,15 +175,15 @@ export function TapeProposalTicket({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs text-muted">
-            <span>图标键帽：</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+            <span>图标：</span>
             {iconCandidates.slice(0, 4).map((cand) => {
               const picked = selectedIconUrl === cand.iconUrl;
               return (
                 <button
                   key={cand.id}
                   type="button"
-                  title={`${cand.label}（入库时自动持久化至本地）`}
+                  title={cand.label}
                   onClick={() => {
                     setSelectedIconUrl(cand.iconUrl);
                     if (cand.brandColor) setSelectedBrandColor(cand.brandColor);
@@ -204,9 +204,9 @@ export function TapeProposalTicket({
             <button
               type="button"
               onClick={() => void navigate({ to: "/inbox" })}
-              className="inline-flex h-7 cursor-pointer items-center rounded-[6px] bg-surface px-2 font-mono text-[11px] text-foreground transition-colors hover:bg-default"
+              className="inline-flex h-7 cursor-pointer items-center rounded-[6px] bg-surface px-2 text-[11px] text-foreground transition-colors hover:bg-default"
             >
-              {iconCandidates.length > 0 ? "+搜图/官网" : "选图标/审Diff"}
+              {iconCandidates.length > 0 ? "换图标" : "查看详情"}
             </button>
           </div>
         </div>
@@ -216,15 +216,15 @@ export function TapeProposalTicket({
             type="button"
             disabled={approveMutation.isPending || rejectMutation.isPending}
             onClick={() => approveMutation.mutate(activeProposal)}
-            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[7px] bg-foreground px-4 py-2 font-mono text-xs font-semibold whitespace-nowrap text-background transition-opacity hover:opacity-90 disabled:opacity-50 sm:w-full"
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[7px] bg-foreground px-4 py-2 text-xs font-semibold whitespace-nowrap text-background transition-opacity hover:opacity-90 disabled:opacity-50 sm:w-full"
           >
             {approveMutation.isPending ? <Spinner color="current" size="sm" /> : null}
-            盖章装入 →
+            {createAsset ? "确认添加 →" : "确认保存 →"}
           </button>
 
           <div className="flex items-center gap-2 text-xs whitespace-nowrap text-muted">
             <Link to="/inbox" className="hover:text-foreground hover:underline">
-              改字段{pendingCount > 1 ? `(${pendingCount})` : ""}
+              {pendingCount > 1 ? `全部(${pendingCount})` : "修改"}
             </Link>
             <span>/</span>
             <button
@@ -233,7 +233,7 @@ export function TapeProposalTicket({
               onClick={() => rejectMutation.mutate(activeProposal.id)}
               className="cursor-pointer hover:text-danger"
             >
-              作废
+              忽略
             </button>
           </div>
         </div>
@@ -250,15 +250,15 @@ export function TapeProposalTicket({
     <aside className="relative grid overflow-hidden rounded-2xl bg-surface-secondary sm:grid-cols-[1fr_168px]">
       <div className="flex flex-col justify-between gap-3 p-4.5 sm:p-5">
         <div>
-          <div className="flex items-center justify-between font-mono text-xs text-muted">
-            <span>TAPE_DECK // 待审收件舱已清空</span>
-            <span>HUMAN-IN-THE-LOOP</span>
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span className="font-medium text-foreground">AI 识单收件箱</span>
+            <span>暂无待确认项</span>
           </div>
           <div className="mt-1 text-base font-medium text-foreground">
-            拖入账单截图或按 ⌘K 唤起多模态解析
+            拖入账单截图 / PDF，或按 ⌘K 让 AI 帮你记账
           </div>
           <p className="mt-0.5 text-xs text-muted">
-            所有 AI / Telegram / 邮件提取均先生成带本地图标键帽的待盖章副券，零静默改库。
+            通过截图、PDF、邮件或 Telegram 识别的账单都会先放在这里，经你确认后才会保存。
           </p>
         </div>
 
@@ -298,7 +298,7 @@ export function TapeProposalTicket({
           className="braun-keycap inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[7px] px-3 py-2 font-mono text-xs font-semibold whitespace-nowrap"
         >
           <Sparkles className="size-3.5" />
-          ⌘K 投递票据
+          ⌘K AI 记账
         </button>
         <button
           type="button"
@@ -306,7 +306,7 @@ export function TapeProposalTicket({
           className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-[7px] bg-surface px-3 py-1.5 text-xs font-medium whitespace-nowrap text-foreground transition-colors hover:bg-default"
         >
           <Plus className="size-3.5" />
-          手动建卡
+          手动添加
         </button>
       </div>
     </aside>

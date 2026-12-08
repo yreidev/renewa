@@ -55,19 +55,19 @@ export function LoginPage() {
             RN
           </div>
           <div className="font-mono text-xs tracking-wider text-muted">
-            RENEWA // FIELD PASSBOOK
+            RENEWA
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">登录资产票夹</h1>
-          <p className="mt-1 text-sm text-muted">智能订阅、VPS 二手残值与域名资产账本</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">登录 Renewa</h1>
+          <p className="mt-1 text-sm text-muted">订阅服务、VPS 服务器与域名到期管理</p>
         </div>
 
         {systemStatus?.demoMode ? (
           <Alert status="accent" className="mb-4">
             <Alert.Indicator />
             <Alert.Content>
-              <Alert.Title className="text-xs">在线演示实例已开启</Alert.Title>
+              <Alert.Title className="text-xs">在线演示模式</Alert.Title>
               <Alert.Description className="text-xs">
-                点击右侧一键填入内置演示账号，体验博朗机械表盘、齿孔撕票卡包与 Agent 待盖章副券。
+                点击右侧一键填入内置演示账号，直接体验订阅管理、剩余价值计算与 AI 识单记账。
               </Alert.Description>
             </Alert.Content>
             <Button size="sm" variant="primary" onPress={handleDemoFill}>

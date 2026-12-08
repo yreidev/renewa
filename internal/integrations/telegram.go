@@ -456,7 +456,7 @@ func (s *TelegramService) registerHandlers(bot *tele.Bot) {
 		if err != nil {
 			return c.Send("❌ 绑定失败：" + err.Error())
 		}
-		return c.Send("✅ Telegram 绑定成功！现在你可以直接转发账单/买鸡截图，或输入 `/upcoming`、`/vps` 查账。")
+		return c.Send("✅ Telegram 绑定成功！现在你可以直接转发账单截图或 PDF 发票，或发送 `/upcoming`、`/vps` 查询近期续费与服务器状态。")
 	})
 
 	bot.Handle("/upcoming", func(c tele.Context) error {
@@ -671,11 +671,11 @@ func sendProposalsToTelegram(c tele.Context, props []model.AgentProposal) error 
 		markup := &tele.ReplyMarkup{}
 		markup.InlineKeyboard = [][]tele.InlineButton{
 			{
-				{Text: "✅ 确认入库", Data: "approve:" + p.ID},
+				{Text: "✅ 确认保存", Data: "approve:" + p.ID},
 				{Text: "❌ 忽略", Data: "reject:" + p.ID},
 			},
 		}
-		msg := fmt.Sprintf("📥 *待确认提案* (`%s`)\n动作：`%s`\n摘要：%s\n\n请确认是否写入正式账本（如需挑选其他候选图标可在 Web 待确认收件箱点击切换）：",
+		msg := fmt.Sprintf("📥 *待确认账单* (`%s`)\n类型：`%s`\n内容：%s\n\n确认无误后点击下方按钮即可保存（如需更换图标可在网页端「待确认」页面切换）：",
 			p.ID, p.ActionType, p.ReasoningSummary)
 		if err := c.Send(msg, markup); err != nil {
 			return err

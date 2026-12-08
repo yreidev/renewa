@@ -52,7 +52,7 @@ export function CalendarPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">续费日历</h1>
           <p className="mt-0.5 text-xs text-muted">
-            按月纵览每日扣费节点与防反薅退订截止日，支持一键导出 RFC 5545 标准 iCal 订阅
+            按月查看每日续费与试用到期提醒，支持生成订阅链接同步到手机或电脑日历
           </p>
         </div>
 
@@ -75,7 +75,7 @@ export function CalendarPage() {
               onPress={() => createIcalMutation.mutate()}
             >
               <CalendarPlus className="size-3.5" />
-              生成 iCal 订阅链接
+              同步到手机/电脑日历 (.ics)
             </Button>
           )}
         </div>

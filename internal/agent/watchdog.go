@@ -64,17 +64,17 @@ func (s *Service) RunWatchdog(ctx context.Context, userID string) (WatchdogRunRe
 			aname := a.Name
 			remNote := ""
 			if a.RemainingValue != nil && a.RemainingValue.IsCalculable {
-				remNote = fmt.Sprintf("（当前二手残值约 %s）", ledger.FormatMoney(a.RemainingValue.RemainingValuePrimaryMinor, primaryCur))
+				remNote = fmt.Sprintf("（当前剩余价值约 %s）", ledger.FormatMoney(a.RemainingValue.RemainingValuePrimaryMinor, primaryCur))
 			}
 			findings = append(findings, WatchdogFinding{
 				ID:          db.GenerateID("wdf"),
 				Severity:    "high",
-				Category:    "吃灰离线主机",
+				Category:    "离线闲置服务器",
 				Title:       fmt.Sprintf("VPS「%s」当前处于离线状态", a.Name),
-				Description: fmt.Sprintf("Pulse 拨测显示该主机持续不可达%s，且自动续费状态为 %v。", remNote, a.AutoRenew),
+				Description: fmt.Sprintf("在线监控显示该服务器持续无法连接%s，且自动续费状态为 %v。", remNote, a.AutoRenew),
 				AssetID:     &aid,
 				AssetName:   &aname,
-				Suggestion:  "如已闲置吃灰，建议关闭自动续费或生成二手出机名片回血。",
+				Suggestion:  "如已闲置不用，建议关闭自动续费或生成转让分享卡。",
 			})
 
 			if a.AutoRenew && !pendingByAsset[a.ID] {
@@ -97,7 +97,7 @@ func (s *Service) RunWatchdog(ctx context.Context, userID string) (WatchdogRunRe
 					BeforeSnapshot:   map[string]any{"name": a.Name, "autoRenew": a.AutoRenew, "status": a.Status},
 					ProposedPayload:  payload,
 					Confidence:       0.89,
-					ReasoningSummary: fmt.Sprintf("巡检发现 VPS「%s」拨测离线且仍开启自动续费，建议标记为待取消防止静默扣款%s", a.Name, remNote),
+					ReasoningSummary: fmt.Sprintf("检查发现 VPS「%s」当前离线且仍开启自动续费，建议标记为待取消以免自动扣款%s", a.Name, remNote),
 				})
 				if pErr == nil {
 					created = append(created, prop)
@@ -115,12 +115,12 @@ func (s *Service) RunWatchdog(ctx context.Context, userID string) (WatchdogRunRe
 				findings = append(findings, WatchdogFinding{
 					ID:          db.GenerateID("wdf"),
 					Severity:    "high",
-					Category:    "防反撸截止预警",
-					Title:       fmt.Sprintf("「%s」距离最晚取消日仅剩 %d 天", a.Name, days),
+					Category:    "试用到期退订提醒",
+					Title:       fmt.Sprintf("「%s」距离最晚退订日仅剩 %d 天", a.Name, days),
 					Description: fmt.Sprintf("须在 %s 前取消才可避免自动扣费 %s。", *a.CancelByAt, ledger.FormatMoney(a.AmountMinor, a.Currency)),
 					AssetID:     &aid,
 					AssetName:   &aname,
-					Suggestion:  "如不打算留用，请尽快前往服务商后台解约并确认下方防反撸提案。",
+					Suggestion:  "如不打算继续使用，请尽快前往服务商后台退订，并在下方确认改为待取消状态。",
 				})
 
 				if a.AutoRenew && !pendingByAsset[a.ID] {
@@ -165,13 +165,13 @@ func (s *Service) RunWatchdog(ctx context.Context, userID string) (WatchdogRunRe
 				Description: fmt.Sprintf("待收合租款折合 %s。", ledger.FormatMoney(a.CostShareSummary.UnpaidSharedPrimaryMinor, primaryCur)),
 				AssetID:     &aid,
 				AssetName:   &aname,
-				Suggestion:  "联系车友收款后可在资产详情页将席位状态标记为已收款。",
+				Suggestion:  "收款后可在详情页将对应成员标记为已收款。",
 			})
 		}
 	}
 
 	summary := fmt.Sprintf(
-		"已完成 %d 项资产确定性巡检（当前月均净支出 %s）：共发现 %d 项关注点，新增 %d 条待确认优化提案。",
+		"已检查 %d 项订阅与资产（本月预计净支出 %s）：发现 %d 项需要注意，生成 %d 条待确认建议。",
 		len(items),
 		ledger.FormatMoney(monthlyTotal, primaryCur),
 		len(findings),
@@ -217,7 +217,7 @@ func (s *Service) RunScheduledWatchdogAllUsers(ctx context.Context) {
 		_ = s.notifier.NotifyUser(ctx, notify.NotifyPayload{
 			UserID:    uid,
 			EventType: "watchdog_digest",
-			Title:     "Renewa 每周支出与吃灰主机巡检简报",
+			Title:     "Renewa 每周支出与闲置服务器检查简报",
 			Body:      res.Summary,
 			DedupeKey: fmt.Sprintf("watchdog:%s", today),
 		})

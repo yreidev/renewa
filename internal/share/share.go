@@ -483,7 +483,7 @@ func (s *Service) GenerateICal(ctx context.Context, token string) (string, error
 				ev.SetAllDayStartAt(dt)
 				ev.SetAllDayEndAt(dt.AddDate(0, 0, 1))
 				ev.SetSummary(fmt.Sprintf("⚠️ 最晚退订截止：%s", a.Name))
-				ev.SetDescription("Renewa 试用防反薅最晚取消提醒")
+				ev.SetDescription("Renewa 试用期最晚退订提醒")
 			}
 		}
 	}

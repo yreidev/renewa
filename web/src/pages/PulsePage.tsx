@@ -78,9 +78,9 @@ export function PulsePage() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Pulse 在线拨测</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">在线监控</h1>
           <p className="mt-0.5 text-xs text-muted">
-            确定性 HTTP(S) / TCP 定时心跳监测，内置出站 SSRF 防护与离线告警联动
+            定时检测 VPS 端口与网站是否在线，连续离线时自动发送通知提醒
           </p>
         </div>
         <Button
@@ -92,7 +92,7 @@ export function PulsePage() {
           }}
         >
           <Plus className="size-3.5" />
-          新建拨测任务
+          添加监控
         </Button>
       </div>
 
@@ -141,9 +141,9 @@ export function PulsePage() {
         <Card className="border border-border py-14">
           <EmptyState className="flex flex-col items-center justify-center gap-2 text-center">
             <Activity className="size-8 text-muted" />
-            <div className="text-sm font-medium text-foreground">暂无在线拨测任务</div>
+            <div className="text-sm font-medium text-foreground">暂无在线监控项</div>
             <p className="text-xs text-muted">
-              添加你的 VPS TCP 端口或站点 HTTPS 地址，实时记录心跳脉冲条与 24h 可用率。
+              添加你的 VPS 端口或网站 HTTPS 地址，定时记录延迟与 24 小时在线率。
             </p>
           </EmptyState>
         </Card>
@@ -224,7 +224,7 @@ export function PulsePage() {
                       {({ isPending }) => (
                         <>
                           {isPending ? <Spinner color="current" size="sm" /> : <Play className="size-3.5" />}
-                          立即拨测
+                          立即检测
                         </>
                       )}
                     </Button>

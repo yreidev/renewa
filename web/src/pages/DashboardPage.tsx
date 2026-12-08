@@ -105,7 +105,7 @@ export function DashboardPage() {
       if (!w.cancelByAt) continue;
       const entry = dueMap.get(w.cancelByAt) ?? { urgent: true, labels: [] };
       entry.urgent = true;
-      entry.labels.push(`${w.name}（最晚退订死线）`);
+      entry.labels.push(`${w.name}（最晚退订日）`);
       dueMap.set(w.cancelByAt, entry);
     }
 
@@ -194,14 +194,14 @@ export function DashboardPage() {
       {/* 1. Upper Fusion Console Deck: Left 07 30-Day Mechanical Tick Meter + Right 04×07 Perforated Tape Cartridge */}
       <section className="grid gap-4 lg:grid-cols-[1.18fr_1fr]">
         <div className="flex flex-col justify-between gap-3.5 rounded-2xl bg-surface p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted">
-            <span>MONTHLY_NET_BURN // 本月实付净额表盘 ({currency})</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+            <span className="font-medium text-foreground">本月预计净支出 ({currency})</span>
             <span>
-              年化折算{" "}
+              折合每年{" "}
               <MoneyText
                 amountMinor={data.yearlyTotalMinor}
                 currency={currency}
-                className="font-medium text-foreground"
+                className="font-mono font-medium text-foreground"
               />
             </span>
           </div>
@@ -215,7 +215,7 @@ export function DashboardPage() {
 
             <div className="flex items-baseline gap-5 text-right whitespace-nowrap">
               <div>
-                <div className="text-xs text-muted">VPS 可回血残值</div>
+                <div className="text-xs text-muted">VPS 剩余价值</div>
                 <MoneyText
                   amountMinor={data.vpsTotalRemainingMinor}
                   currency={currency}
@@ -223,7 +223,7 @@ export function DashboardPage() {
                 />
               </div>
               <div>
-                <div className="text-xs text-muted">7天内待扣 ({sevenDayItems.length}项)</div>
+                <div className="text-xs text-muted">近 7 天待续费 ({sevenDayItems.length}项)</div>
                 <MoneyText
                   amountMinor={sevenDayTotalMinor}
                   currency={currency}
@@ -270,25 +270,25 @@ export function DashboardPage() {
               })}
             </Link>
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[11px] text-muted">
-              <span>DAY {String(todayDay).padStart(2, "0")} 今日</span>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-muted">
+              <span>今天（{todayDay}日）</span>
               {firstTrialWarning ? (
                 <Link
                   to="/assets/$assetId"
                   params={{ assetId: firstTrialWarning.assetId }}
                   className="font-medium text-accent hover:underline"
                 >
-                  ■ {firstTrialWarning.cancelByAt.slice(5)} {firstTrialWarning.name} 退订死线
+                  ■ {firstTrialWarning.cancelByAt.slice(5)} {firstTrialWarning.name} 最晚退订
                 </Link>
               ) : (
-                <span>■ 橙格：3天临期 / 防反薅死线</span>
+                <span>■ 橙色：3 天内到期或试用截止</span>
               )}
               <span>
-                ■ 绿格：本月续期日
+                ■ 绿色：本月续费日
                 {totalCostShareOffsetMinor > 0 ? (
                   <>
                     {" "}
-                    · 合租回血 -
+                    · 合租分摊 -
                     <MoneyText
                       amountMinor={totalCostShareOffsetMinor}
                       currency={currency}
@@ -315,9 +315,9 @@ export function DashboardPage() {
         <div className="flex flex-wrap items-center gap-4 sm:gap-5">
           {(
             [
-              { id: "all", label: `全部通行模块 (${liveAssets.length})` },
-              { id: "vps", label: `黑铝 VPS 卡 (${vpsCount})` },
-              { id: "subscription", label: `会员与试用票 (${subCount})` },
+              { id: "all", label: `全部 (${liveAssets.length})` },
+              { id: "vps", label: `VPS 服务器 (${vpsCount})` },
+              { id: "subscription", label: `会员订阅 (${subCount})` },
               { id: "domain_ssl", label: `域名与证书 (${domCount})` },
             ] as const
           ).map((tab) => {
@@ -343,16 +343,16 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-surface-secondary px-2.5 py-1 font-mono text-xs text-foreground transition-colors hover:bg-default"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-surface-secondary px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-default"
           >
             <Plus className="size-3.5" />
-            新建资产
+            手动添加
           </button>
           <Link
             to="/assets"
-            className="inline-flex items-center gap-1 rounded-md bg-surface-secondary px-2.5 py-1 font-mono text-xs text-foreground transition-colors hover:bg-default"
+            className="inline-flex items-center gap-1 rounded-md bg-surface-secondary px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-default"
           >
-            全部账册 / 表格
+            查看全部 / 表格
             <ArrowUpRight className="size-3.5" />
           </Link>
         </div>
@@ -373,7 +373,7 @@ export function DashboardPage() {
         </section>
       ) : (
         <div className="rounded-2xl border border-dashed border-border py-12 text-center text-xs text-muted">
-          当前分类暂无生效资产，点击右上角「⌘K 投递票据」或「新建资产」开始记账。
+          当前分类暂无记录，点击右上角「⌘K AI 记账」或「手动添加」开始添加。
         </div>
       )}
 
@@ -431,20 +431,20 @@ export function DashboardPage() {
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5 text-foreground">
               <Activity className="size-3.5 text-success" />
-              PULSE_PROBE // 在线 {data.pulseSummary.up}/{data.pulseSummary.total}
+              在线监控：{data.pulseSummary.up}/{data.pulseSummary.total} 正常
             </span>
             {data.pulseSummary.avgLatencyMs !== null ? (
-              <span>全局均延 {Math.round(data.pulseSummary.avgLatencyMs)} ms</span>
+              <span>平均延迟 {Math.round(data.pulseSummary.avgLatencyMs)} ms</span>
             ) : null}
             {offlineMonitors.length > 0 ? (
               <span className="font-medium text-accent">
-                告警：{offlineMonitors.map((m) => m.name).join("、")} 离线
+                异常提醒：{offlineMonitors.map((m) => m.name).join("、")} 离线
               </span>
             ) : null}
           </div>
 
           <Link to="/pulse" className="text-foreground hover:underline">
-            打开拨测探针台 →
+            管理监控 →
           </Link>
         </div>
       </footer>

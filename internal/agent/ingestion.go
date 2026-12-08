@@ -158,7 +158,7 @@ func (s *Service) IngestMultimodal(ctx context.Context, userID string, in Ingest
 
 	rawExcerpt := combinedText
 	if rawExcerpt == "" && hasImages {
-		rawExcerpt = fmt.Sprintf("[多模态图片截图输入 × %d 张]", len(images))
+		rawExcerpt = fmt.Sprintf("[账单图片 × %d 张]", len(images))
 	}
 	if len(rawExcerpt) > 4000 {
 		rawExcerpt = rawExcerpt[:4000]

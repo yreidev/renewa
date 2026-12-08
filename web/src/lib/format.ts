@@ -39,7 +39,7 @@ export const ASSET_STATUS_META: Record<
   trialing: { label: "试用中", color: "accent" },
   pending_cancel: { label: "待取消", color: "warning" },
   paused: { label: "已暂停", color: "default" },
-  archived_sold: { label: "已出机归档", color: "default" },
+  archived_sold: { label: "已转让/归档", color: "default" },
   expired: { label: "已过期", color: "danger" },
 };
 
@@ -78,12 +78,12 @@ export const NOTIFICATION_CHANNEL_LABELS: Record<NotificationChannelType, string
 };
 
 export const PROPOSAL_SOURCE_LABELS: Record<ProposalSource, string> = {
-  web_cmdk: "Web ⌘K 副驾",
-  web_drop: "Web 多模态拖拽",
+  web_cmdk: "AI 助手",
+  web_drop: "文件/截图识别",
   telegram: "Telegram 转发",
-  email_imap: "IMAP 账单邮箱",
-  email_webhook: "邮件 Webhook",
-  watchdog: "主动巡检 Watchdog",
+  email_imap: "邮箱自动抓取",
+  email_webhook: "邮件转发",
+  watchdog: "自动检查建议",
 };
 
 export const PROPOSAL_ACTION_META: Record<
@@ -91,10 +91,10 @@ export const PROPOSAL_ACTION_META: Record<
   { label: string; color: "accent" | "success" | "warning" | "danger" | "default" }
 > = {
   create_asset: { label: "新增资产", color: "success" },
-  update_asset: { label: "更新资产", color: "accent" },
-  renew_asset: { label: "顺延续期", color: "accent" },
-  archive_asset: { label: "归档/出机", color: "warning" },
-  batch_update_rules: { label: "批量提醒规则", color: "default" },
+  update_asset: { label: "修改信息", color: "accent" },
+  renew_asset: { label: "续费一周期", color: "accent" },
+  archive_asset: { label: "转让/归档", color: "warning" },
+  batch_update_rules: { label: "更新提醒规则", color: "default" },
 };
 
 export const BRAND_COLOR_PRESETS = [

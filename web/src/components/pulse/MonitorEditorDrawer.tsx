@@ -110,7 +110,7 @@ export function MonitorEditorDrawer({
           <Drawer.Header className="border-b border-border/60 pb-3">
             <Drawer.Heading className="flex items-center gap-2 text-base">
               <Activity className="size-4 text-accent" />
-              {editingMonitor ? `编辑拨测 · ${editingMonitor.name}` : "新建 Pulse 在线拨测"}
+              {editingMonitor ? `编辑监控 · ${editingMonitor.name}` : "添加在线监控"}
             </Drawer.Heading>
           </Drawer.Header>
 
@@ -245,7 +245,7 @@ export function MonitorEditorDrawer({
                   <Switch.Control>
                     <Switch.Thumb />
                   </Switch.Control>
-                  启用该拨测任务（连续失败自动触发离线告警与吃灰检测）
+                  启用该监控（连续检测失败时发送离线通知）
                 </Switch.Content>
               </Switch>
             </div>

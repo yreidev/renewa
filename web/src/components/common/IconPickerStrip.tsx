@@ -141,9 +141,9 @@ export function IconPickerStrip({
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-surface-secondary/35 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-mono text-xs font-medium text-foreground">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
           <Sparkles className="size-3.5 text-accent" />
-          <span>{compact ? "图标键帽落盘（盖章入库时自动持久化至本地）" : "品牌图标键帽（保存时自动持久化至本地）"}</span>
+          <span>服务图标</span>
         </div>
         {!readOnly ? (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -177,7 +177,7 @@ export function IconPickerStrip({
               {({ isPending }) => (
                 <>
                   {isPending ? <Spinner color="current" size="sm" /> : <Upload className="size-3.5" />}
-                  上传本地图
+                  上传图标
                 </>
               )}
             </Button>
@@ -192,7 +192,7 @@ export function IconPickerStrip({
               }}
             >
               <Search className="size-3.5" />
-              {searchOpen ? "收起搜图" : "搜库 / 抓官网"}
+              {searchOpen ? "收起" : "搜索 / 抓官网图标"}
             </Button>
           </div>
         ) : null}
@@ -334,7 +334,7 @@ export function IconPickerStrip({
             </Button>
           </div>
           <div className="text-[11px] text-muted">
-            覆盖内置 3,477+ 品牌矢量库与 Iconify 在线库；确认或保存后将自动下载持久化到本地存储目录。
+            支持搜索内置品牌库、粘贴官网网址自动获取图标，或直接上传本地图片（保存后存储在本地服务器）。
           </div>
         </div>
       ) : null}

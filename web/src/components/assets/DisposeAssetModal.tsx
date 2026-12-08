@@ -101,7 +101,7 @@ export function DisposeAssetModal({ asset, primaryCurrency, onClose }: DisposeAs
             <Modal.Icon className="bg-warning-soft text-warning-soft-foreground">
               <Archive className="size-5" />
             </Modal.Icon>
-            <Modal.Heading>二手出机 / 回血归档</Modal.Heading>
+            <Modal.Heading>转让 / 停用归档</Modal.Heading>
           </Modal.Header>
 
           <Modal.Body className="flex flex-col gap-4">
@@ -125,7 +125,7 @@ export function DisposeAssetModal({ asset, primaryCurrency, onClose }: DisposeAs
                 </div>
 
                 <RenewaDatePicker
-                  label="出机/归档日期"
+                  label="转让 / 归档日期"
                   value={disposedAt}
                   onChange={setDisposedAt}
                   isRequired
@@ -133,7 +133,7 @@ export function DisposeAssetModal({ asset, primaryCurrency, onClose }: DisposeAs
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <TextField fullWidth value={amountMajor} onChange={setAmountMajor} isRequired>
-                    <Label>实际回血金额</Label>
+                    <Label>转让回收金额（没有可填 0）</Label>
                     <Input variant="secondary" placeholder="0.00" />
                   </TextField>
 

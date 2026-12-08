@@ -124,10 +124,10 @@ export function AiByokSettingsPanel() {
         <div>
           <Card.Title className="flex items-center gap-2 text-sm">
             <Cpu className="size-4 text-accent" />
-            AI Agent BYOK 模型配置
+            AI 模型接口设置（自带 API Key）
           </Card.Title>
           <Card.Description className="text-xs">
-            自带 API Key，确定性账本与定时监控零 Token 消耗；仅在 ⌘K 对话、多模态截图解析与邮件提取时调用模型
+            填写你自己的大模型 API Key；平时记账与定时监控不消耗额度，仅在 AI 对话、识别截图 / PDF 账单与解析邮件时调用
           </Card.Description>
         </div>
         {aiQuery.data?.hasApiKey ? (
@@ -184,12 +184,12 @@ export function AiByokSettingsPanel() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField fullWidth isRequired value={chatModel} onChange={setChatModel}>
-            <Label>对话与工具调用模型 (Chat Model)</Label>
+            <Label>文字对话模型 (Chat Model)</Label>
             <Input variant="secondary" placeholder="gpt-4.1-mini" />
           </TextField>
 
           <TextField fullWidth isRequired value={visionModel} onChange={setVisionModel}>
-            <Label>多模态截图解析模型 (Vision Model)</Label>
+            <Label>图片 / 扫描账单识别模型 (Vision Model)</Label>
             <Input variant="secondary" placeholder="gpt-4.1-mini" />
           </TextField>
         </div>
@@ -199,7 +199,7 @@ export function AiByokSettingsPanel() {
             <Switch.Control>
               <Switch.Thumb />
             </Switch.Control>
-            启用内置 AI Agent 能力（所有写操作均经待确认提案审核）
+            启用 AI 识单与对话助手（所有识别结果需你确认后才会保存）
           </Switch.Content>
         </Switch>
       </Card.Content>

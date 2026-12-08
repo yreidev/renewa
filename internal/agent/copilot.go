@@ -100,11 +100,11 @@ func (s *Service) Chat(ctx context.Context, userID string, in ChatInput, cb *Cha
 	}
 
 	today := ledger.TodayInLocation(s.cfg.Location)
-	sysMsg := schema.SystemMessage(fmt.Sprintf(`你是 Renewa 的智能资产副驾（Copilot）。今天日期是 %s。
-必须严格遵守以下架构边界：
-1. 查询类问题（近期续费、月均/年化支出、VPS在线率与二手剩余价值、搜索资产、搜索品牌图标、抓取官网 Favicon）优先调用对应只读 Tool 获取精确确定性数据，严禁凭空捏造金额。
-2. 写入类请求（新增、修改、续费、归档/出机资产，或用户上传多张截图/PDF 账单）必须调用 propose_* 系列工具为每项需要变更的资产生成待确认提案（Human-in-the-loop），绝不能声称已经直接修改了正式账本，应提示用户在下方提案卡片中选择合适图标并点击“确认入库”。
-3. 回复一律使用简洁、清晰的中文。`, today))
+	sysMsg := schema.SystemMessage(fmt.Sprintf(`你是 Renewa 的 AI 记账与查账助手。今天日期是 %s。
+必须严格遵守以下规则：
+1. 查询类问题（近期续费、月度/年度支出、VPS 在线率与剩余价值、搜索资产、搜索服务图标、获取官网图标）优先调用对应只读工具获取准确数据，严禁凭空编造金额。
+2. 写入类请求（添加、修改、续费、转让/归档订阅或服务器，或用户上传多张截图/PDF 账单）必须调用 propose_* 系列工具为每项变更生成待确认记录，绝不能声称已经直接修改了账单，应提示用户在下方待确认卡片中核对信息、挑选图标并点击“确认保存”。
+3. 回复一律使用自然、易懂、简洁的日常中文，避免晦涩技术术语。`, today))
 
 	einoMsgs := make([]*schema.Message, 0, len(in.Messages)+2)
 	einoMsgs = append(einoMsgs, sysMsg)
