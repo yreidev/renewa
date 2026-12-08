@@ -461,9 +461,8 @@ export function CmdKPaletteModal() {
                   <Search className="size-4 shrink-0 text-muted" />
                   <Input
                     autoFocus
-                    fullWidth
                     variant="secondary"
-                    className="border-none bg-transparent shadow-none"
+                    className="min-w-0 flex-1 border-none bg-transparent shadow-none"
                     placeholder="搜索资产名称、商家、IP、域名，或输入页面名快速跳转..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -485,6 +484,7 @@ export function CmdKPaletteModal() {
                     <Button
                       size="sm"
                       variant="primary"
+                      className="shrink-0 whitespace-nowrap"
                       onPress={() => {
                         setPrompt(searchQuery.trim());
                         setMode("agent");
@@ -838,18 +838,35 @@ export function CmdKPaletteModal() {
                   ) : null}
 
                   {showUrlBar ? (
-                    <div className="mb-2 flex items-center gap-2">
+                    <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
                       <Input
-                        fullWidth
                         variant="secondary"
-                        placeholder="输入商家产品页或账单 URL（如 https://...）"
+                        className="w-full min-w-0"
+                        placeholder="输入商家产品页或账单 URL（如 https://...），按 Enter 抓取解析"
                         value={urlInput}
                         onChange={(e) => setUrlInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && urlInput.trim() && !isSending) {
+                            e.preventDefault();
+                            void handleDirectIngest();
+                          }
+                        }}
                       />
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        className="shrink-0 whitespace-nowrap"
+                        isDisabled={isSending || !urlInput.trim()}
+                        onPress={() => void handleDirectIngest()}
+                      >
+                        <Sparkles className="size-3.5" />
+                        抓取解析
+                      </Button>
                       <Button
                         isIconOnly
                         size="sm"
                         variant="ghost"
+                        className="shrink-0"
                         aria-label="关闭 URL 输入"
                         onPress={() => {
                           setShowUrlBar(false);

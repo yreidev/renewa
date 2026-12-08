@@ -408,8 +408,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile Navigation Drawer */}
       <Drawer.Backdrop isOpen={mobileNavOpen} onOpenChange={setMobileNavOpen} variant="blur">
-        <Drawer.Content placement="left" className="w-72 max-w-[85vw]">
-          <Drawer.Dialog>
+        <Drawer.Content placement="left">
+          <Drawer.Dialog className="w-72 max-w-[85vw]">
             <Drawer.CloseTrigger />
             <Drawer.Header>
               <Drawer.Heading className="flex items-center gap-2 font-mono text-sm">

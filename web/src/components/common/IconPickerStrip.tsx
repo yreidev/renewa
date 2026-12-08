@@ -209,11 +209,11 @@ export function IconPickerStrip({
 
       {searchOpen && !readOnly ? (
         <div className="flex flex-col gap-2 border-t border-border/60 pt-2.5">
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
             <Input
               aria-label="搜索图标关键词"
               variant="secondary"
-              className="flex-1"
+              className="w-full min-w-0"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -227,6 +227,7 @@ export function IconPickerStrip({
             <Button
               size="sm"
               variant="primary"
+              className="shrink-0 whitespace-nowrap"
               isPending={searching}
               onPress={() => void handleSearch()}
             >
@@ -238,11 +239,11 @@ export function IconPickerStrip({
               )}
             </Button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
             <Input
               aria-label="官网网址用于抓取 Favicon"
               variant="secondary"
-              className="flex-1"
+              className="w-full min-w-0"
               value={websiteUrl}
               onChange={(e) => setWebsiteUrl(e.target.value)}
               onKeyDown={(e) => {
@@ -251,11 +252,12 @@ export function IconPickerStrip({
                   void handleFetchFavicon();
                 }
               }}
-              placeholder="或输入官网地址抓取 Favicon，如 https://bandwagonhost.com"
+              placeholder="输入官网地址抓取图标，如 https://www.dmit.io"
             />
             <Button
               size="sm"
               variant="secondary"
+              className="shrink-0 whitespace-nowrap"
               isPending={fetchingFavicon}
               onPress={() => void handleFetchFavicon()}
             >

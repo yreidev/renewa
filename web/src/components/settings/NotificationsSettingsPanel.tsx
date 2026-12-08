@@ -422,8 +422,8 @@ export function NotificationsSettingsPanel() {
 
       {/* Add Channel Drawer */}
       <Drawer.Backdrop isOpen={drawerOpen} onOpenChange={setDrawerOpen} variant="blur">
-        <Drawer.Content placement="right" className="w-full max-w-lg">
-          <Drawer.Dialog>
+        <Drawer.Content placement="right">
+          <Drawer.Dialog className="w-full sm:w-[32rem] sm:max-w-[92vw]">
             <Drawer.CloseTrigger />
             <Drawer.Header>
               <Drawer.Heading>新增通知渠道</Drawer.Heading>
