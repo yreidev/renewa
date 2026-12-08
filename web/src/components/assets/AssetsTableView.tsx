@@ -161,11 +161,11 @@ export function AssetsTableView({
             const asset = info.row.original;
             const statusMeta = ASSET_STATUS_META[asset.status];
             return (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Chip size="sm" variant="secondary" color="default">
+              <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
+                <Chip size="sm" variant="secondary" color="default" className="shrink-0 whitespace-nowrap">
                   {ASSET_KIND_LABELS[asset.kind]}
                 </Chip>
-                <Chip size="sm" variant="soft" color={statusMeta.color}>
+                <Chip size="sm" variant="soft" color={statusMeta.color} className="shrink-0 whitespace-nowrap">
                   {statusMeta.label}
                 </Chip>
               </div>
@@ -179,7 +179,7 @@ export function AssetsTableView({
           cell: (info) => {
             const asset = info.row.original;
             return (
-              <div className="flex flex-col">
+              <div className="flex flex-col whitespace-nowrap">
                 <div className="flex items-center gap-1 text-sm font-semibold text-foreground">
                   <MoneyText amountMinor={asset.amountMinor} currency={asset.currency} />
                   <span className="text-[11px] font-normal text-muted">
@@ -203,7 +203,7 @@ export function AssetsTableView({
             <MoneyText
               amountMinor={info.getValue()}
               currency={primaryCurrency}
-              className="text-sm font-medium text-foreground"
+              className="whitespace-nowrap text-sm font-medium text-foreground"
             />
           ),
         }),
@@ -226,7 +226,7 @@ export function AssetsTableView({
                   </Chip>
                 </div>
                 {asset.cancelByAt && cancelDays !== null && cancelDays <= 14 ? (
-                  <span className="text-[11px] font-medium text-warning-soft-foreground">
+                  <span className="whitespace-nowrap text-[11px] font-medium text-warning-soft-foreground">
                     退订截止 {asset.cancelByAt}
                   </span>
                 ) : null}
@@ -265,7 +265,7 @@ export function AssetsTableView({
             }
             if (asset.costShares.length > 0) {
               return (
-                <Chip size="sm" variant="soft" color="accent">
+                <Chip size="sm" variant="soft" color="accent" className="shrink-0 whitespace-nowrap">
                   合租 {asset.costShares.length} 席
                 </Chip>
               );
@@ -399,7 +399,7 @@ export function AssetsTableView({
       <Table.ScrollContainer>
         <Table.Content
           aria-label="资产账本高密度表格"
-          className="min-w-[880px]"
+          className="min-w-[940px]"
           sortDescriptor={sortDescriptor}
           onSortChange={(d) => setSorting(toSortingState(d))}
         >
@@ -410,7 +410,7 @@ export function AssetsTableView({
                 id={header.id}
                 allowsSorting={header.column.getCanSort()}
                 isRowHeader={header.id === "name"}
-                className={header.id === "actions" ? "text-right" : undefined}
+                className={header.id === "actions" ? "whitespace-nowrap text-right" : "whitespace-nowrap"}
               >
                 {({ sortDirection }) =>
                   header.column.getCanSort() ? (

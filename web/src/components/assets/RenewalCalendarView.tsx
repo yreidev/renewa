@@ -125,17 +125,18 @@ export function RenewalCalendarView({ initialYear, initialMonth }: RenewalCalend
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-medium text-muted">
+              <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted sm:gap-1.5 sm:text-xs">
                 {WEEKDAYS.map((w) => (
                   <div key={w} className="py-1">
-                    {w}
+                    <span className="hidden sm:inline">周</span>
+                    {w.slice(1)}
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {gridCells.map((cell, idx) => {
                   if (!cell.dateKey || !cell.dayNum) {
-                    return <div key={`blank-${idx}`} className="min-h-20 rounded-xl bg-surface-secondary/25" />;
+                    return <div key={`blank-${idx}`} className="min-h-14 rounded-xl bg-surface-secondary/25 sm:min-h-20" />;
                   }
                   const bucket = dayBuckets[cell.dateKey];
                   const isToday = cell.dateKey === todayStr;
@@ -147,7 +148,7 @@ export function RenewalCalendarView({ initialYear, initialMonth }: RenewalCalend
                       key={cell.dateKey}
                       type="button"
                       onClick={() => setSelectedDayKey(cell.dateKey!)}
-                      className={`flex min-h-20 flex-col items-start justify-between rounded-xl border p-2 text-left transition-all ${
+                      className={`flex min-h-14 flex-col items-center justify-between rounded-xl border p-1.5 text-left transition-all sm:min-h-20 sm:items-start sm:p-2 ${
                         isSelected
                           ? "border-accent bg-accent-soft/25 shadow-sm"
                           : isToday
@@ -155,9 +156,9 @@ export function RenewalCalendarView({ initialYear, initialMonth }: RenewalCalend
                             : "border-border/70 bg-surface hover:border-accent/40 hover:bg-surface-secondary/40"
                       }`}
                     >
-                      <div className="flex w-full items-center justify-between">
+                      <div className="flex w-full items-center justify-center sm:justify-between">
                         <span
-                          className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ${
+                          className={`inline-flex size-5 items-center justify-center rounded-full text-[11px] font-medium tabular-nums sm:size-6 sm:text-xs ${
                             isToday
                               ? "bg-accent text-accent-foreground"
                               : "text-foreground"
@@ -166,19 +167,19 @@ export function RenewalCalendarView({ initialYear, initialMonth }: RenewalCalend
                           {cell.dayNum}
                         </span>
                         {events.length > 0 ? (
-                          <span className="text-[10px] font-medium text-muted tabular-nums">
+                          <span className="hidden text-[10px] font-medium text-muted tabular-nums sm:inline">
                             {events.length}笔
                           </span>
                         ) : null}
                       </div>
 
                       {events.length > 0 ? (
-                        <div className="mt-1 flex w-full flex-col gap-1">
-                          <div className="flex flex-wrap gap-1">
+                        <div className="mt-1 flex w-full flex-col items-center gap-1 sm:items-start">
+                          <div className="flex flex-wrap justify-center gap-1 sm:justify-start">
                             {events.slice(0, 4).map((ev) => (
                               <span
                                 key={`${ev.assetId}-${ev.eventType ?? "renewal"}`}
-                                className="size-2 rounded-full"
+                                className="size-1.5 rounded-full sm:size-2"
                                 style={{ backgroundColor: pickBrandColor(ev.brandColor, ev.kind) }}
                                 title={ev.name}
                               />
@@ -187,7 +188,7 @@ export function RenewalCalendarView({ initialYear, initialMonth }: RenewalCalend
                           <MoneyText
                             amountMinor={bucket?.totalMinor ?? 0}
                             currency={primaryCurrency}
-                            className="truncate text-[11px] font-semibold text-foreground"
+                            className="hidden w-full truncate text-[11px] font-semibold text-foreground sm:block"
                           />
                         </div>
                       ) : null}

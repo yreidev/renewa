@@ -391,7 +391,7 @@ export function IntegrationsSettingsPanel() {
       {/* Add Mail Source Drawer */}
       <Drawer.Backdrop isOpen={mailDrawerOpen} onOpenChange={setMailDrawerOpen} variant="blur">
         <Drawer.Content placement="right">
-          <Drawer.Dialog className="w-full sm:w-[32rem] sm:max-w-[92vw]">
+          <Drawer.Dialog className="w-full max-w-full sm:w-[32rem] sm:max-w-[92vw]">
             <Drawer.CloseTrigger />
             <Drawer.Header>
               <Drawer.Heading>新增账单邮件源</Drawer.Heading>

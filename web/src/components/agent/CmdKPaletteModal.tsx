@@ -779,7 +779,7 @@ export function CmdKPaletteModal() {
                 <div className="border-t border-border bg-surface p-3">
                   {attachments.length > 0 ? (
                     <div className="mb-2 flex flex-col gap-1.5 rounded-xl border border-border bg-surface-secondary p-2">
-                      <div className="flex items-center justify-between px-1 text-[11px] text-muted">
+                      <div className="flex flex-wrap items-center justify-between gap-1 px-1 text-[11px] text-muted">
                         <span>
                           已装填 {attachments.length} / {MAX_MULTIMODAL_ATTACHMENTS} 个附件（可继续拖入或 Ctrl+V 追加）
                         </span>
@@ -904,7 +904,7 @@ export function CmdKPaletteModal() {
                     />
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <input
                           ref={fileInputRef}
                           type="file"

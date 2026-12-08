@@ -105,7 +105,7 @@ export function MonitorEditorDrawer({
   return (
     <Drawer.Backdrop isOpen={isOpen} onOpenChange={onOpenChange} variant="blur">
       <Drawer.Content placement="right">
-        <Drawer.Dialog className="w-full sm:w-[32rem] sm:max-w-[92vw]">
+        <Drawer.Dialog className="w-full max-w-full sm:w-[32rem] sm:max-w-[92vw]">
           <Drawer.CloseTrigger />
           <Drawer.Header className="border-b border-border/60 pb-3">
             <Drawer.Heading className="flex items-center gap-2 text-base">

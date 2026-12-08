@@ -230,7 +230,7 @@ export function InboxPage() {
         }}
       >
         <Card.Content className="flex flex-col gap-3 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs font-semibold text-foreground">
               上传账单文件或粘贴文本识别（自动匹配已有记录避免重复）
             </span>
