@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// DefaultVersion can be overridden at link time via -ldflags "-X github.com/renewa/renewa/internal/config.DefaultVersion=vX.Y.Z".
+var DefaultVersion = "0.2.0"
+
 // Config holds all runtime environment settings for Renewa.
 type Config struct {
 	Host                          string
@@ -62,7 +65,7 @@ func Load() Config {
 		WebDistDir:                    envStr("WEB_DIST_DIR", ""),
 		AppEncryptionKey:              envStr("APP_ENCRYPTION_KEY", ""),
 		AppName:                       envStr("APP_NAME", "Renewa"),
-		AppVersion:                    envStr("APP_VERSION", "0.2.0"),
+		AppVersion:                    envStr("APP_VERSION", DefaultVersion),
 		PublicBaseURL:                 strings.TrimRight(envStr("PUBLIC_BASE_URL", ""), "/"),
 		TZ:                            tz,
 		Location:                      loc,

@@ -18,6 +18,14 @@ import (
 func main() {
 	cfg := config.Load()
 
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "--version", "-v", "version":
+			fmt.Printf("%s %s\n", cfg.AppName, cfg.AppVersion)
+			return
+		}
+	}
+
 	logLvl := slog.LevelInfo
 	switch cfg.LogLevel {
 	case "debug":

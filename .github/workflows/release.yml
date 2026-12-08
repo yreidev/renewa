@@ -1,0 +1,251 @@
+name: Release Docker & Binaries
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  web-assets:
+    name: Build Embedded SPA & Icon Catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve build version
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF_NAME}"
+          else
+            VER="0.2.0-${GITHUB_SHA::7}"
+          fi
+          echo "version=${VER}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved version: ${VER}"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build web/dist & offline brand icon index
+        run: |
+          pnpm --dir web install --frozen-lockfile
+          pnpm --dir web run gen:icons
+          pnpm --dir web run build
+
+      - name: Upload embedded assets for Go matrix
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-embedded-assets
+          retention-days: 1
+          path: |
+            web/dist/
+            internal/icons/catalog.json.gz
+
+  binaries:
+    name: Binary (${{ matrix.goos }}/${{ matrix.goarch }})
+    needs: web-assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            archive: tar.gz
+            ext: ""
+          - goos: linux
+            goarch: arm64
+            archive: tar.gz
+            ext: ""
+          - goos: darwin
+            goarch: amd64
+            archive: tar.gz
+            ext: ""
+          - goos: darwin
+            goarch: arm64
+            archive: tar.gz
+            ext: ""
+          - goos: windows
+            goarch: amd64
+            archive: zip
+            ext: ".exe"
+          - goos: windows
+            goarch: arm64
+            archive: zip
+            ext: ".exe"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download pre-built embedded web assets
+        uses: actions/download-artifact@v4
+        with:
+          name: web-embedded-assets
+          path: .
+
+      - name: Setup Go toolchain
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+
+      - name: Cross-compile static binary & package archive
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          VERSION: ${{ needs.web-assets.outputs.version }}
+        run: |
+          test -f web/dist/index.html && test -f internal/icons/catalog.json.gz
+          STAGE_DIR="stage/renewa_${VERSION}_${GOOS}_${GOARCH}"
+          mkdir -p "${STAGE_DIR}" release-out
+
+          BIN_NAME="renewa${{ matrix.ext }}"
+          go build -trimpath \
+            -ldflags="-s -w -X github.com/renewa/renewa/internal/config.DefaultVersion=${VERSION}" \
+            -o "${STAGE_DIR}/${BIN_NAME}" \
+            ./cmd/renewa
+
+          if [[ "${GOOS}" == "linux" && "${GOARCH}" == "amd64" ]]; then
+            "${STAGE_DIR}/${BIN_NAME}" --version
+          fi
+
+          cp README.md .env.example "${STAGE_DIR}/"
+
+          ARCHIVE_BASE="renewa_${VERSION}_${GOOS}_${GOARCH}"
+          if [[ "${{ matrix.archive }}" == "zip" ]]; then
+            (cd stage && zip -qr "../release-out/${ARCHIVE_BASE}.zip" "renewa_${VERSION}_${GOOS}_${GOARCH}")
+          else
+            tar -C stage -czf "release-out/${ARCHIVE_BASE}.tar.gz" "renewa_${VERSION}_${GOOS}_${GOARCH}"
+          fi
+
+      - name: Upload platform archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-binary-${{ matrix.goos }}-${{ matrix.goarch }}
+          retention-days: 7
+          path: release-out/*
+
+  docker:
+    name: Multi-Arch Docker Image (GHCR)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve build version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF_NAME}"
+          else
+            VER="0.2.0-${GITHUB_SHA::7}"
+          fi
+          echo "version=${VER}" >> "${GITHUB_OUTPUT}"
+
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags & OCI labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=ref,event=branch
+            type=semver,pattern={{raw}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+
+      - name: Build and push multi-arch image (linux/amd64, linux/arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.ver.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  publish:
+    name: Checksums, Artifacts & GitHub Release
+    needs:
+      - web-assets
+      - binaries
+      - docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Download all platform archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist-binary-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums.txt
+        run: |
+          cd release-assets
+          sha256sum * > checksums.txt
+          cat checksums.txt
+
+      - name: Upload combined multi-platform binaries artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: renewa-${{ needs.web-assets.outputs.version }}-all-platforms
+          retention-days: 14
+          path: release-assets/*
+
+      - name: Publish GitHub Release on version tag (v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

@@ -1,9 +1,9 @@
 services:
   renewa:
+    image: ghcr.io/yreidev/renewa:latest
     build:
       context: .
       dockerfile: Dockerfile
-    # image: ghcr.io/your-org/renewa:latest
     container_name: renewa
     restart: unless-stopped
     ports:

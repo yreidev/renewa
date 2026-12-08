@@ -60,17 +60,34 @@ flowchart LR
 
 单容器内置纯 Go SQLite（WAL 模式）与前端静态资源，仅需挂载一个 `./data` 目录即可完成持久化与迁移。
 
-### 1. 准备配置与数据目录
+### 1. 方式一：直接拉取 GHCR 官方多架构镜像（`linux/amd64` & `linux/arm64`）
 
 ```bash
-git clone <repository-url> renewa
+mkdir -p ./data && chown 1000:1000 ./data 2>/dev/null || true
+
+docker run -d \
+  --name renewa \
+  --restart unless-stopped \
+  -p 3000:3000 \
+  -e TZ=Asia/Taipei \
+  -v "$(pwd)/data:/app/data" \
+  ghcr.io/yreidev/renewa:latest
+```
+
+### 2. 方式二：使用 Docker Compose（或从源码本地构建）
+
+```bash
+git clone https://github.com/yreidev/renewa.git renewa
 cd renewa
 
 cp .env.example .env
 mkdir -p ./data
+
+# 直接拉取 GHCR 预构建镜像启动（如需本地编译镜像可加 --build）
+docker compose up -d
 ```
 
-建议在 `.env` 中生成并填入主加密密钥：
+建议在生产环境的 `.env` 中生成并填入固定主加密密钥：
 
 ```bash
 openssl rand -hex 32
@@ -78,15 +95,19 @@ openssl rand -hex 32
 
 > 若未配置 `APP_ENCRYPTION_KEY`，Renewa 会在首次冷启动时自动生成高熵密钥并写入 `./data/.encryption_key`（权限 `0600`）。迁移数据目录时请一并保留该文件或原 `APP_ENCRYPTION_KEY`。
 
-### 2. 构建并启动容器
+### 3. 方式三：免容器直接运行预编译单静态二进制
+
+前往 [GitHub Releases](https://github.com/yreidev/renewa/releases)（或 Actions 构建产物）下载对应系统的零依赖单二进制包（原生支持 **`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`**，已内置前端界面与纯 Go SQLite）：
 
 ```bash
-docker compose up -d --build
+tar -xzf renewa_*_linux_amd64.tar.gz
+cd renewa_*_linux_amd64
+./renewa
 ```
 
 服务默认监听 `http://localhost:3000`，健康检查端点为 `GET /api/health`。
 
-### 3. 首次初始化（`/setup`）与演示模式（`DEMO_MODE`）
+### 4. 首次初始化（`/setup`）与演示模式（`DEMO_MODE`）
 
 - **正式使用**：首次打开 Web 界面会自动进入 `/setup` 创建管理员账号；登录后可在「设置」配置汇率、通知渠道、AI BYOK 模型及 TG / 邮箱接入。
 - **体验演示模式**：设置 `DEMO_MODE=true` 后自动注入演示账号 `demo@renewa.local` / `renewa-demo`（登录页支持一键填入体验），预置订阅、线路机 VPS、域名/SSL、合租席位、48 格拨测心跳、带候选图标的待确认提案及公开状态墙/出机名片，并按 `DEMO_RESET_CRON` 周期自动重置。
