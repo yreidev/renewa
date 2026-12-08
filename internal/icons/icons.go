@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	_ "embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -30,7 +31,11 @@ import (
 //go:embed catalog.json.gz
 var embeddedCatalogGz []byte
 
-const maxIconBytes = 256 * 1024
+const (
+	maxIconBytes     = 512 * 1024
+	maxHTMLScanBytes = 512 * 1024
+	browserIconUA    = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+)
 
 var (
 	safeFilenameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\.(svg|png|jpg|jpeg|webp|ico|gif)$`)
@@ -423,7 +428,7 @@ func scoreEntry(e catalogEntry, tokens []string) int {
 			best = maxInt(best, 78)
 		} else if len(e.Slug) >= 3 && strings.Contains(tok, e.Slug) {
 			best = maxInt(best, 72)
-		} else if strings.Contains(titleLower, tok) || strings.Contains(e.Slug, tok) {
+		} else if len(tok) >= 5 && (strings.Contains(titleLower, tok) || strings.Contains(e.Slug, tok)) {
 			best = maxInt(best, 42)
 		}
 	}
@@ -431,8 +436,32 @@ func scoreEntry(e catalogEntry, tokens []string) int {
 }
 
 var iconifyPriority = map[string]int{
-	"logos": 100, "skill-icons": 92, "simple-icons": 85, "devicon": 82,
-	"vscode-icons": 78, "flat-color-icons": 72, "cib": 65, "tabler": 50, "lucide": 48, "mdi": 45,
+	"logos": 100, "skill-icons": 92, "simple-icons": 90, "devicon": 85,
+	"vscode-icons": 78, "flat-color-icons": 72, "cib": 70, "fa6-brands": 68,
+	"tabler": 45, "lucide": 42, "mdi": 40,
+}
+
+func iconifyMatchesQuery(iconName, query string) (bool, int) {
+	q := strings.ToLower(strings.TrimSpace(query))
+	qSlug := strings.ReplaceAll(q, " ", "-")
+	cleanName := strings.TrimSuffix(strings.ToLower(iconName), "-icon")
+	if cleanName == qSlug || iconName == qSlug {
+		return true, 100
+	}
+	segments := strings.Split(cleanName, "-")
+	for _, seg := range segments {
+		if seg == qSlug {
+			return true, 75
+		}
+	}
+	if len(qSlug) >= 5 {
+		for _, seg := range segments {
+			if strings.HasPrefix(seg, qSlug) {
+				return true, 45
+			}
+		}
+	}
+	return false, 0
 }
 
 func (s *Service) searchIconify(ctx context.Context, query string, limit int) []model.IconCandidate {
@@ -451,8 +480,11 @@ func (s *Service) searchIconify(ctx context.Context, query string, limit int) []
 		return nil
 	}
 
-	u := fmt.Sprintf("https://api.iconify.design/search?query=%s&limit=%d", url.QueryEscape(ascii), minInt(limit*3+6, 36))
+	u := fmt.Sprintf("https://api.iconify.design/search?query=%s&limit=%d", url.QueryEscape(ascii), minInt(limit*4+10, 48))
 	client := &http.Client{Timeout: 4500 * time.Millisecond}
+	if s.guard != nil {
+		client = s.guard.HTTPClient(4500 * time.Millisecond)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil
@@ -473,29 +505,40 @@ func (s *Service) searchIconify(ctx context.Context, query string, limit int) []
 		return nil
 	}
 
-	valid := []string{}
+	type scoredIconify struct {
+		id    string
+		score int
+	}
+	valid := []scoredIconify{}
 	for _, id := range data.Icons {
 		parts := strings.Split(id, ":")
-		if len(parts) == 2 && safeSegmentRe.MatchString(parts[0]) && safeSegmentRe.MatchString(parts[1]) {
-			valid = append(valid, id)
+		if len(parts) != 2 || !safeSegmentRe.MatchString(parts[0]) || !safeSegmentRe.MatchString(parts[1]) {
+			continue
 		}
+		ok, matchScore := iconifyMatchesQuery(parts[1], ascii)
+		if !ok {
+			continue
+		}
+		colScore := iconifyPriority[parts[0]]
+		valid = append(valid, scoredIconify{
+			id:    id,
+			score: matchScore*2 + colScore,
+		})
 	}
-	sort.Slice(valid, func(i, j int) bool {
-		p1 := iconifyPriority[strings.Split(valid[i], ":")[0]]
-		p2 := iconifyPriority[strings.Split(valid[j], ":")[0]]
-		return p1 > p2
+	sort.SliceStable(valid, func(i, j int) bool {
+		return valid[i].score > valid[j].score
 	})
 	if len(valid) > limit {
 		valid = valid[:limit]
 	}
 
 	out := make([]model.IconCandidate, 0, len(valid))
-	for _, id := range valid {
-		parts := strings.Split(id, ":")
+	for _, item := range valid {
+		parts := strings.Split(item.id, ":")
 		prefix, name := parts[0], parts[1]
 		label := strings.TrimSuffix(name, "-icon")
 		out = append(out, model.IconCandidate{
-			ID:         "iconify:" + id,
+			ID:         "iconify:" + item.id,
 			Label:      fmt.Sprintf("%s (%s)", label, prefix),
 			Source:     "iconify",
 			IconURL:    fmt.Sprintf("/api/icons/iconify/%s/%s", prefix, name),
@@ -539,14 +582,71 @@ func (s *Service) GetIconifySVG(ctx context.Context, prefix, name string) (strin
 	return clean, nil
 }
 
-// FetchFavicon discovers and downloads a website's official favicon via SSRF-guarded HTTP client and saves it locally.
+// UploadCustom validates, sanitizes (if SVG), and persists a user-uploaded custom icon file locally.
+func (s *Service) UploadCustom(label, rawBase64, mimeType string) (model.IconCandidate, error) {
+	trimmed := strings.TrimSpace(rawBase64)
+	if trimmed == "" {
+		return model.IconCandidate{}, ledger.NewError(http.StatusBadRequest, "EMPTY_ICON_FILE", "图标文件内容为空")
+	}
+	if strings.HasPrefix(trimmed, "data:") {
+		if comma := strings.Index(trimmed, ","); comma > 0 {
+			header := trimmed[5:comma]
+			if semi := strings.Index(header, ";"); semi > 0 && strings.TrimSpace(mimeType) == "" {
+				mimeType = header[:semi]
+			}
+			trimmed = trimmed[comma+1:]
+		}
+	}
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(trimmed))
+	if err != nil {
+		decoded, err = base64.RawStdEncoding.DecodeString(strings.TrimSpace(trimmed))
+		if err != nil {
+			return model.IconCandidate{}, ledger.NewError(http.StatusBadRequest, "INVALID_ICON_BASE64", "图标 Base64 解码失败")
+		}
+	}
+	if len(decoded) == 0 {
+		return model.IconCandidate{}, ledger.NewError(http.StatusBadRequest, "EMPTY_ICON_FILE", "图标文件内容为空")
+	}
+	if len(decoded) > maxIconBytes {
+		return model.IconCandidate{}, ledger.NewError(http.StatusRequestEntityTooLarge, "ICON_TOO_LARGE", "自定义图标大小不能超过 512 KB")
+	}
+
+	cleanBuf, ext, vErr := validateAndNormalizeIconBytes(decoded, mimeType, label)
+	if vErr != nil {
+		return model.IconCandidate{}, vErr
+	}
+	sum := sha256.Sum256(cleanBuf)
+	hash := hex.EncodeToString(sum[:])[:14]
+	filename := fmt.Sprintf("custom-%s.%s", hash, ext)
+	localURL, err := s.writeLocal(filename, cleanBuf)
+	if err != nil {
+		return model.IconCandidate{}, err
+	}
+	cleanLabel := strings.TrimSpace(label)
+	if cleanLabel == "" {
+		cleanLabel = "自定义图标"
+	} else if len([]rune(cleanLabel)) > 36 {
+		cleanLabel = string([]rune(cleanLabel)[:36])
+	}
+	return model.IconCandidate{
+		ID:      "custom:" + hash,
+		Label:   cleanLabel,
+		Source:  "favicon",
+		IconURL: localURL,
+	}, nil
+}
+
+// FetchFavicon discovers and downloads a website's official favicon (or direct icon URL) with anti-WAF edge fallback.
 func (s *Service) FetchFavicon(ctx context.Context, rawURL string) (model.IconCandidate, error) {
 	if s.demoMode {
-		return model.IconCandidate{}, ledger.NewError(http.StatusForbidden, "DEMO_MODE_RESTRICTED", "演示模式下已禁止抓取外部网站 Favicon，请使用品牌库或在线图标库")
+		return model.IconCandidate{}, ledger.NewError(http.StatusForbidden, "DEMO_MODE_RESTRICTED", "演示模式下已禁止抓取外部网站 Favicon，请使用品牌库或上传本地图标")
 	}
 	target := strings.TrimSpace(rawURL)
 	if target == "" {
-		return model.IconCandidate{}, ledger.NewError(http.StatusBadRequest, "INVALID_URL", "请输入有效的网站地址")
+		return model.IconCandidate{}, ledger.NewError(http.StatusBadRequest, "INVALID_URL", "请输入有效的网站或图标地址")
+	}
+	if strings.HasPrefix(strings.ToLower(target), "data:image/") {
+		return s.UploadCustom("内联图标", target, "")
 	}
 	if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") {
 		target = "https://" + target
@@ -559,28 +659,106 @@ func (s *Service) FetchFavicon(ctx context.Context, rawURL string) (model.IconCa
 		return model.IconCandidate{}, ledger.NewError(http.StatusBadRequest, "SSRF_BLOCKED", err.Error())
 	}
 
-	client := s.guard.HTTPClient(6 * time.Second)
-	candidates := []string{}
-
-	if req, rErr := http.NewRequestWithContext(ctx, http.MethodGet, target, nil); rErr == nil {
-		req.Header.Set("User-Agent", "Renewa-FaviconFetcher/0.2")
-		if resp, dErr := client.Do(req); dErr == nil {
-			if resp.StatusCode == http.StatusOK {
-				body, _ := io.ReadAll(io.LimitReader(resp.Body, maxIconBytes))
-				candidates = append(candidates, parseHTMLIconLinks(body, resp.Request.URL.String())...)
-			}
-			_ = resp.Body.Close()
-		}
-	}
-	defaultIco := fmt.Sprintf("%s://%s/favicon.ico", u.Scheme, u.Host)
-	candidates = append(candidates, defaultIco)
-
-	safeHost := regexp.MustCompile(`[^a-z0-9-]`).ReplaceAllString(strings.ToLower(u.Hostname()), "-")
+	host := strings.ToLower(u.Hostname())
+	safeHost := regexp.MustCompile(`[^a-z0-9-]`).ReplaceAllString(host, "-")
 	if len(safeHost) > 32 {
 		safeHost = safeHost[:32]
 	}
 
+	saveCandidate := func(rawBuf []byte, contentType, hintURL string) (model.IconCandidate, bool) {
+		cleanBuf, ext, vErr := validateAndNormalizeIconBytes(rawBuf, contentType, hintURL)
+		if vErr != nil || len(cleanBuf) == 0 {
+			return model.IconCandidate{}, false
+		}
+		sum := sha256.Sum256(cleanBuf)
+		hash := hex.EncodeToString(sum[:])[:12]
+		filename := fmt.Sprintf("favicon-%s-%s.%s", safeHost, hash, ext)
+		localURL, wErr := s.writeLocal(filename, cleanBuf)
+		if wErr != nil {
+			return model.IconCandidate{}, false
+		}
+		return model.IconCandidate{
+			ID:      fmt.Sprintf("favicon:%s:%s", safeHost, hash),
+			Label:   host + " 官网图标",
+			Source:  "favicon",
+			IconURL: localURL,
+		}, true
+	}
+
+	client := s.guard.HTTPClient(5 * time.Second)
+	candidates := []string{}
+	directBlocked := false
+
+	// 1. Inspect target URL directly (supports both direct image/SVG links and HTML pages)
+	if req, rErr := http.NewRequestWithContext(ctx, http.MethodGet, target, nil); rErr == nil {
+		req.Header.Set("User-Agent", browserIconUA)
+		req.Header.Set("Accept", "text/html,image/svg+xml,image/webp,image/apng,image/*,*/*;q=0.8")
+		if resp, dErr := client.Do(req); dErr == nil {
+			ct := resp.Header.Get("Content-Type")
+			finalURL := target
+			if resp.Request != nil && resp.Request.URL != nil {
+				finalURL = resp.Request.URL.String()
+			}
+			if resp.StatusCode == http.StatusOK {
+				body, _ := io.ReadAll(io.LimitReader(resp.Body, maxHTMLScanBytes))
+				_ = resp.Body.Close()
+				// Check if user pasted a direct icon/image URL!
+				if !looksLikeHTML(body, ct) {
+					if item, ok := saveCandidate(body, ct, finalURL); ok {
+						return item, nil
+					}
+				}
+				inlineDataURIs, htmlLinks := parseHTMLIconLinks(body, finalURL)
+				for _, dataURI := range inlineDataURIs {
+					if item, uErr := s.UploadCustom(host+" 官网图标", dataURI, ""); uErr == nil {
+						return item, nil
+					}
+				}
+				candidates = append(candidates, htmlLinks...)
+			} else {
+				if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusTooManyRequests {
+					directBlocked = true
+				}
+				_ = resp.Body.Close()
+			}
+		}
+	}
+
+	// 2. Standard origin paths (skipped if origin already returned 403/503 WAF challenge)
+	if !directBlocked {
+		origin := fmt.Sprintf("%s://%s", u.Scheme, u.Host)
+		candidates = append(candidates,
+			origin+"/favicon.svg",
+			origin+"/apple-touch-icon.png",
+			origin+"/favicon.ico",
+		)
+	}
+
+	// 3. Global Favicon Edge Fallbacks (resolves sites behind Cloudflare Bot Fight / Turnstile 403 like dmit.io)
+	bareHost := strings.TrimPrefix(host, "www.")
+	candidates = append(candidates,
+		fmt.Sprintf("https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=%s&size=128", url.QueryEscape(fmt.Sprintf("https://%s", host))),
+	)
+	if bareHost != host && bareHost != "" {
+		candidates = append(candidates,
+			fmt.Sprintf("https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=%s&size=128", url.QueryEscape(fmt.Sprintf("https://%s", bareHost))),
+		)
+	}
+	candidates = append(candidates,
+		fmt.Sprintf("https://icons.duckduckgo.com/ip3/%s.ico", url.PathEscape(host)),
+	)
+	if bareHost != host && bareHost != "" {
+		candidates = append(candidates,
+			fmt.Sprintf("https://icons.duckduckgo.com/ip3/%s.ico", url.PathEscape(bareHost)),
+		)
+	}
+
+	seenURL := map[string]bool{}
 	for _, iconURL := range candidates {
+		if seenURL[iconURL] {
+			continue
+		}
+		seenURL[iconURL] = true
 		if s.guard.ValidateTarget(ctx, iconURL) != nil {
 			continue
 		}
@@ -588,7 +766,8 @@ func (s *Service) FetchFavicon(ctx context.Context, rawURL string) (model.IconCa
 		if err != nil {
 			continue
 		}
-		req.Header.Set("User-Agent", "Renewa-FaviconFetcher/0.2")
+		req.Header.Set("User-Agent", browserIconUA)
+		req.Header.Set("Accept", "image/svg+xml,image/webp,image/apng,image/*,*/*;q=0.8")
 		resp, err := client.Do(req)
 		if err != nil {
 			continue
@@ -598,35 +777,21 @@ func (s *Service) FetchFavicon(ctx context.Context, rawURL string) (model.IconCa
 			continue
 		}
 		ct := resp.Header.Get("Content-Type")
-		ext := detectIconExt(ct, iconURL)
 		buf, rErr := io.ReadAll(io.LimitReader(resp.Body, maxIconBytes))
 		_ = resp.Body.Close()
-		if rErr != nil || len(buf) == 0 || ext == "" || strings.Contains(strings.ToLower(ct), "text/html") {
+		if rErr != nil || len(buf) == 0 || looksLikeHTML(buf, ct) {
 			continue
 		}
-		if ext == "svg" {
-			clean, sErr := SanitizeSVG(string(buf))
-			if sErr != nil {
-				continue
-			}
-			buf = []byte(clean)
+		if item, ok := saveCandidate(buf, ct, iconURL); ok {
+			return item, nil
 		}
-		sum := sha256.Sum256(buf)
-		hash := hex.EncodeToString(sum[:])[:12]
-		filename := fmt.Sprintf("favicon-%s-%s.%s", safeHost, hash, ext)
-		localURL, wErr := s.writeLocal(filename, buf)
-		if wErr != nil {
-			continue
-		}
-		return model.IconCandidate{
-			ID:      fmt.Sprintf("favicon:%s:%s", safeHost, hash),
-			Label:   u.Hostname() + " 官网图标",
-			Source:  "favicon",
-			IconURL: localURL,
-		}, nil
 	}
 
-	return model.IconCandidate{}, ledger.NewError(http.StatusNotFound, "FAVICON_NOT_FOUND", "未能从该网站获取到可用图标")
+	return model.IconCandidate{}, ledger.NewError(
+		http.StatusNotFound,
+		"FAVICON_NOT_FOUND",
+		"未能从该网站或图标边缘节点获取到可用图标，可直接粘贴图标图片直链或点击「上传本地图」",
+	)
 }
 
 // Localize persists any selected builtin, Iconify, or external icon URL into DATA_DIR/uploads/icons/.
@@ -711,19 +876,20 @@ func (s *Service) Localize(ctx context.Context, iconURL string) (string, string,
 	return trimmed, "", nil
 }
 
-func parseHTMLIconLinks(rawHTML []byte, baseURL string) []string {
+func parseHTMLIconLinks(rawHTML []byte, baseURL string) ([]string, []string) {
 	doc, err := html.Parse(bytes.NewReader(rawHTML))
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	base, err := url.Parse(baseURL)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	type item struct {
 		u    string
 		prio int
 	}
+	var inlineDataURIs []string
 	found := []item{}
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
@@ -737,8 +903,10 @@ func parseHTMLIconLinks(rawHTML []byte, baseURL string) []string {
 					href = strings.TrimSpace(a.Val)
 				}
 			}
-			if href != "" && !strings.HasPrefix(href, "data:") && (strings.Contains(rel, "icon") || strings.Contains(rel, "shortcut")) {
-				if ref, pErr := url.Parse(href); pErr == nil {
+			if href != "" && (strings.Contains(rel, "icon") || strings.Contains(rel, "shortcut")) {
+				if strings.HasPrefix(strings.ToLower(href), "data:image/") {
+					inlineDataURIs = append(inlineDataURIs, href)
+				} else if ref, pErr := url.Parse(href); pErr == nil {
 					abs := base.ResolveReference(ref).String()
 					prio := 50
 					if strings.Contains(strings.ToLower(abs), ".svg") {
@@ -766,7 +934,71 @@ func parseHTMLIconLinks(rawHTML []byte, baseURL string) []string {
 			out = append(out, f.u)
 		}
 	}
-	return out
+	return inlineDataURIs, out
+}
+
+func looksLikeHTML(buf []byte, contentType string) bool {
+	ct := strings.ToLower(contentType)
+	if strings.Contains(ct, "text/html") || strings.Contains(ct, "application/xhtml") {
+		return true
+	}
+	head := bytes.TrimSpace(buf)
+	if len(head) > 256 {
+		head = head[:256]
+	}
+	lowerHead := bytes.ToLower(head)
+	return bytes.HasPrefix(lowerHead, []byte("<!doctype html")) || bytes.HasPrefix(lowerHead, []byte("<html"))
+}
+
+func sniffIconMagicExt(buf []byte) string {
+	if len(buf) >= 8 && bytes.Equal(buf[:8], []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
+		return "png"
+	}
+	if len(buf) >= 3 && buf[0] == 0xFF && buf[1] == 0xD8 && buf[2] == 0xFF {
+		return "jpg"
+	}
+	if len(buf) >= 12 && bytes.Equal(buf[:4], []byte("RIFF")) && bytes.Equal(buf[8:12], []byte("WEBP")) {
+		return "webp"
+	}
+	if len(buf) >= 6 && (bytes.Equal(buf[:6], []byte("GIF87a")) || bytes.Equal(buf[:6], []byte("GIF89a"))) {
+		return "gif"
+	}
+	if len(buf) >= 4 && ((buf[0] == 0x00 && buf[1] == 0x00 && buf[2] == 0x01 && buf[3] == 0x00) || (buf[0] == 0x00 && buf[1] == 0x00 && buf[2] == 0x02 && buf[3] == 0x00)) {
+		return "ico"
+	}
+	head := buf
+	if len(head) > 2048 {
+		head = head[:2048]
+	}
+	lowerHead := bytes.ToLower(bytes.TrimSpace(head))
+	if !bytes.HasPrefix(lowerHead, []byte("<!doctype html")) && !bytes.HasPrefix(lowerHead, []byte("<html")) && bytes.Contains(lowerHead, []byte("<svg")) {
+		return "svg"
+	}
+	return ""
+}
+
+func validateAndNormalizeIconBytes(buf []byte, contentType, fallbackURL string) ([]byte, string, error) {
+	if len(buf) < 16 {
+		return nil, "", ledger.NewError(http.StatusBadRequest, "INVALID_ICON_DATA", "图标文件过小或已损坏")
+	}
+	ext := sniffIconMagicExt(buf)
+	if ext == "" {
+		detected := detectIconExt(contentType, fallbackURL)
+		if detected == "svg" && bytes.Contains(bytes.ToLower(buf), []byte("<svg")) {
+			ext = "svg"
+		}
+	}
+	if ext == "" {
+		return nil, "", ledger.NewError(http.StatusBadRequest, "UNSUPPORTED_ICON_TYPE", "仅支持 SVG、PNG、WebP、ICO、JPG 或 GIF 图标格式")
+	}
+	if ext == "svg" {
+		clean, sErr := SanitizeSVG(string(buf))
+		if sErr != nil {
+			return nil, "", sErr
+		}
+		return []byte(clean), "svg", nil
+	}
+	return buf, ext, nil
 }
 
 func detectIconExt(contentType, fallbackURL string) string {

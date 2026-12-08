@@ -63,4 +63,54 @@ func TestCatalogSearchSanitizeAndLocalPersistence(t *testing.T) {
 	if _, _, ok := svc.ReadUploaded("../../etc/passwd"); ok {
 		t.Fatalf("expected path traversal filename to be rejected")
 	}
+
+	// 4. Iconify brand word-boundary filter must reject false substring matches like "meeting-admit" for "dmit"
+	if ok, _ := iconifyMatchesQuery("meeting-admit", "dmit"); ok {
+		t.Fatalf("expected 'meeting-admit' to be rejected for short brand query 'dmit'")
+	}
+	if ok, _ := iconifyMatchesQuery("exam-admit-card", "dmit"); ok {
+		t.Fatalf("expected 'exam-admit-card' to be rejected for short brand query 'dmit'")
+	}
+	if ok, score := iconifyMatchesQuery("dmit-icon", "dmit"); !ok || score != 100 {
+		t.Fatalf("expected 'dmit-icon' to match 'dmit' with score 100, got ok=%v score=%d", ok, score)
+	}
+
+	// 5. Custom icon upload (PNG magic bytes & sanitized SVG)
+	pngSample := append([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, make([]byte, 32)...)
+	uploaded, err := svc.UploadCustom("DMIT Custom", "data:image/png;base64,"+encodeBase64Test(pngSample), "image/png")
+	if err != nil || !strings.HasSuffix(uploaded.IconURL, ".png") {
+		t.Fatalf("UploadCustom PNG failed: err=%v candidate=%+v", err, uploaded)
+	}
+	if _, err := svc.UploadCustom("Fake HTML", encodeBase64Test([]byte("<!DOCTYPE html><html><body>403 Forbidden</body></html>")), "image/png"); err == nil {
+		t.Fatalf("expected HTML disguised as PNG to be rejected by magic-byte check")
+	}
+}
+
+func encodeBase64Test(b []byte) string {
+	const std = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	var out strings.Builder
+	for i := 0; i < len(b); i += 3 {
+		rem := len(b) - i
+		var v uint32
+		v |= uint32(b[i]) << 16
+		if rem > 1 {
+			v |= uint32(b[i+1]) << 8
+		}
+		if rem > 2 {
+			v |= uint32(b[i+2])
+		}
+		out.WriteByte(std[(v>>18)&0x3F])
+		out.WriteByte(std[(v>>12)&0x3F])
+		if rem > 1 {
+			out.WriteByte(std[(v>>6)&0x3F])
+		} else {
+			out.WriteByte('=')
+		}
+		if rem > 2 {
+			out.WriteByte(std[v&0x3F])
+		} else {
+			out.WriteByte('=')
+		}
+	}
+	return out.String()
 }

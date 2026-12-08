@@ -693,6 +693,12 @@ export const api = {
       body: JSON.stringify({ url }),
     }),
 
+  uploadCustomIcon: (input: { name: string; base64: string; mimeType?: string }) =>
+    apiRequest<{ item: IconCandidate }>("/api/icons/upload", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
   localizeIcon: (iconUrl: string) =>
     apiRequest<{ iconUrl: string; filename: string | null }>("/api/icons/localize", {
       method: "POST",

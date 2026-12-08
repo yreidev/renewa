@@ -1,7 +1,7 @@
 import { Button, Input, Spinner, toast } from "@heroui/react";
 import type { IconCandidate } from "@renewa/shared";
-import { Check, Globe, Search, Sparkles, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Globe, Search, Sparkles, Upload, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 
 interface IconPickerStripProps {
@@ -35,6 +35,8 @@ export function IconPickerStrip({
   const [websiteUrl, setWebsiteUrl] = useState(defaultWebsiteUrl ?? "");
   const [searching, setSearching] = useState(false);
   const [fetchingFavicon, setFetchingFavicon] = useState(false);
+  const [uploadingCustom, setUploadingCustom] = useState(false);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (initialCandidates && initialCandidates.length > 0) {
@@ -56,9 +58,18 @@ export function IconPickerStrip({
     }
     setSearching(true);
     try {
+      const looksLikeUrl = /^https?:\/\//i.test(q) || (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(q) && !q.includes(" "));
       const res = await api.searchIcons(q, { limit: 8, online: true });
       if (res.items.length === 0) {
-        toast.info(`未在品牌库或在线图标库找到「${q}」，可尝试抓取官网图标`);
+        if (looksLikeUrl) {
+          const favRes = await api.fetchWebsiteFavicon(q);
+          const item = favRes.item;
+          setCandidates((prev) => [item, ...prev.filter((c) => c.iconUrl !== item.iconUrl)].slice(0, 10));
+          onSelect({ iconUrl: item.iconUrl, brandColor: item.brandColor ?? undefined });
+          toast.success("已自动从该域名抓取官网图标并保存到本地");
+          return;
+        }
+        toast.info(`未在品牌库或在线图标库找到「${q}」，可在下方粘贴官网或图片直链抓取，或上传本地图标`);
       } else {
         setCandidates((prev) => {
           const map = new Map<string, IconCandidate>();
@@ -75,6 +86,35 @@ export function IconPickerStrip({
       toast.danger(err instanceof Error ? err.message : "图标检索失败");
     } finally {
       setSearching(false);
+    }
+  };
+
+  const handleUploadCustomFile = async (file: File) => {
+    if (file.size > 512 * 1024) {
+      toast.warning("自定义图标文件大小不能超过 512 KB");
+      return;
+    }
+    setUploadingCustom(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ""));
+        reader.onerror = () => reject(new Error("读取本地图标文件失败"));
+        reader.readAsDataURL(file);
+      });
+      const res = await api.uploadCustomIcon({
+        name: file.name.replace(/\.[^.]+$/, "") || "自定义图标",
+        base64: dataUrl,
+        mimeType: file.type || undefined,
+      });
+      const item = res.item;
+      setCandidates((prev) => [item, ...prev.filter((c) => c.iconUrl !== item.iconUrl)].slice(0, 10));
+      onSelect({ iconUrl: item.iconUrl, brandColor: item.brandColor ?? undefined });
+      toast.success("自定义图标已上传并持久化到本地");
+    } catch (err) {
+      toast.danger(err instanceof Error ? err.message : "上传自定义图标失败");
+    } finally {
+      setUploadingCustom(false);
     }
   };
 
@@ -117,6 +157,30 @@ export function IconPickerStrip({
                 清除
               </Button>
             ) : null}
+            <input
+              ref={uploadInputRef}
+              type="file"
+              accept=".svg,.png,.webp,.ico,.jpg,.jpeg,.gif,image/svg+xml,image/png,image/webp,image/x-icon,image/jpeg,image/gif"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleUploadCustomFile(f);
+                e.target.value = "";
+              }}
+            />
+            <Button
+              size="sm"
+              variant="secondary"
+              isPending={uploadingCustom}
+              onPress={() => uploadInputRef.current?.click()}
+            >
+              {({ isPending }) => (
+                <>
+                  {isPending ? <Spinner color="current" size="sm" /> : <Upload className="size-3.5" />}
+                  上传本地图
+                </>
+              )}
+            </Button>
             <Button
               size="sm"
               variant="secondary"
@@ -128,7 +192,7 @@ export function IconPickerStrip({
               }}
             >
               <Search className="size-3.5" />
-              {searchOpen ? "收起搜图" : "搜在线库 / 抓官网"}
+              {searchOpen ? "收起搜图" : "搜库 / 抓官网"}
             </Button>
           </div>
         ) : null}
@@ -252,7 +316,7 @@ export function IconPickerStrip({
                   void handleFetchFavicon();
                 }
               }}
-              placeholder="输入官网地址抓取图标，如 https://www.dmit.io"
+              placeholder="输入官网地址或图标图片直链，如 https://www.dmit.io 或 .../logo.png"
             />
             <Button
               size="sm"

@@ -783,6 +783,24 @@ func (a *App) buildRouter() chi.Router {
 				writeJSON(w, http.StatusOK, map[string]any{"item": item})
 			})
 
+			authed.Post("/icons/upload", func(w http.ResponseWriter, r *http.Request) {
+				var in struct {
+					Name     string `json:"name"`
+					Base64   string `json:"base64"`
+					MIMEType string `json:"mimeType"`
+				}
+				if err := decodeJSONLimit(r, &in, 2*1024*1024); err != nil {
+					writeError(w, err)
+					return
+				}
+				item, err := a.Icons.UploadCustom(in.Name, in.Base64, in.MIMEType)
+				if err != nil {
+					writeError(w, err)
+					return
+				}
+				writeJSON(w, http.StatusOK, map[string]any{"item": item})
+			})
+
 			authed.Post("/icons/localize", func(w http.ResponseWriter, r *http.Request) {
 				var in struct {
 					IconURL string `json:"iconUrl"`
