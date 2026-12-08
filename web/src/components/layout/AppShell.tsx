@@ -32,7 +32,11 @@ import {
 import { useMemo, useState, type ReactNode } from "react";
 import { CmdKPaletteModal } from "@/components/agent/CmdKPaletteModal";
 import { useAuth } from "@/contexts/auth-context";
-import { fileToCmdKAttachment, useCmdK } from "@/contexts/cmdk-context";
+import {
+  filesToCmdKAttachments,
+  isSupportedMultimodalFile,
+  useCmdK,
+} from "@/contexts/cmdk-context";
 import { usePrivacy } from "@/contexts/privacy-context";
 import { useAppTheme, type AppThemeMode } from "@/contexts/theme-context";
 import { api } from "@/lib/api";
@@ -149,15 +153,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       onDrop={(e) => {
         e.preventDefault();
         setDropActive(false);
-        const file = e.dataTransfer.files?.[0];
-        if (file && file.type.startsWith("image/")) {
-          void fileToCmdKAttachment(file).then((attachment) => {
-            openAgent({ attachment });
-          });
+        const dropped = Array.from(e.dataTransfer.files ?? []).filter(isSupportedMultimodalFile);
+        if (dropped.length === 0) {
+          if ((e.dataTransfer.files?.length ?? 0) > 0) {
+            toast.warning("请拖入 PDF 账单（.pdf）或 PNG / JPG / WebP / GIF 票据截图");
+          }
+          return;
         }
+        void filesToCmdKAttachments(dropped)
+          .then((attachments) => {
+            if (attachments.length > 0) {
+              openAgent({ attachments });
+            }
+          })
+          .catch((err) => {
+            toast.danger(err instanceof Error ? err.message : "解析拖入附件失败");
+          });
       }}
     >
-      {/* Global Drag-and-Drop Overlay for Multimodal Screenshot Ingestion */}
+      {/* Global Drag-and-Drop Overlay for Multimodal Screenshot & PDF Ingestion */}
       {dropActive ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop backdrop-blur-sm"
@@ -167,9 +181,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="braun-keycap flex size-13 items-center justify-center rounded-xl">
               <ImagePlus className="size-6" />
             </div>
-            <div className="text-base font-semibold text-foreground">松开票据截图装入磁带解析舱</div>
+            <div className="text-base font-semibold text-foreground">
+              松开 PDF 账单或多张票据截图装入磁带解析舱
+            </div>
             <p className="text-xs text-muted">
-              自动提取订阅账单、VPS 开通邮件或续费截图，生成带候选图标的待盖章副券
+              支持多图批量拖入、PDF 电子发票与扫描件账单，自动提取并生成带候选图标的待盖章副券
             </p>
           </div>
         </div>

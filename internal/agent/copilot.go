@@ -16,13 +16,16 @@ import (
 )
 
 type ChatMessage struct {
-	Role          string `json:"role"`
-	Content       string `json:"content"`
-	ImageBase64   string `json:"imageBase64,omitempty"`
-	ImageMIMEType string `json:"imageMimeType,omitempty"`
+	Role          string           `json:"role"`
+	Content       string           `json:"content"`
+	ImageBase64   string           `json:"imageBase64,omitempty"`
+	ImageMIMEType string           `json:"imageMimeType,omitempty"`
+	Images        []ChatAttachment `json:"images,omitempty"`
+	PDFs          []PDFAttachment  `json:"pdfs,omitempty"`
 }
 
 type ChatAttachment struct {
+	Name        string `json:"name,omitempty"`
 	ImageBase64 string `json:"imageBase64"`
 	MIMEType    string `json:"mimeType"`
 }
@@ -30,6 +33,7 @@ type ChatAttachment struct {
 type ChatInput struct {
 	Messages    []ChatMessage    `json:"messages"`
 	Attachments []ChatAttachment `json:"attachments,omitempty"`
+	PDFs        []PDFAttachment  `json:"pdfs,omitempty"`
 	Stream      bool             `json:"stream"`
 }
 
@@ -69,9 +73,14 @@ type ChatStreamCallbacks struct {
 
 // Chat executes a Copilot conversation turn using Eino Tool-Calling (or deterministic fallback when unconfigured).
 func (s *Service) Chat(ctx context.Context, userID string, in ChatInput, cb *ChatStreamCallbacks) (ChatResponse, error) {
+	topPDFBlocks, _, pdfErr := resolvePDFTextBlocks(in.PDFs)
+	if pdfErr != nil {
+		return ChatResponse{}, pdfErr
+	}
+
 	hasImage := len(in.Attachments) > 0
 	for _, m := range in.Messages {
-		if strings.TrimSpace(m.ImageBase64) != "" {
+		if strings.TrimSpace(m.ImageBase64) != "" || len(m.Images) > 0 {
 			hasImage = true
 		}
 	}
@@ -94,7 +103,7 @@ func (s *Service) Chat(ctx context.Context, userID string, in ChatInput, cb *Cha
 	sysMsg := schema.SystemMessage(fmt.Sprintf(`你是 Renewa 的智能资产副驾（Copilot）。今天日期是 %s。
 必须严格遵守以下架构边界：
 1. 查询类问题（近期续费、月均/年化支出、VPS在线率与二手剩余价值、搜索资产、搜索品牌图标、抓取官网 Favicon）优先调用对应只读 Tool 获取精确确定性数据，严禁凭空捏造金额。
-2. 写入类请求（新增、修改、续费、归档/出机资产）必须调用 propose_* 系列工具生成待确认提案（Human-in-the-loop），绝不能声称已经直接修改了正式账本，应提示用户在下方提案卡片中选择合适图标并点击“确认入库”。
+2. 写入类请求（新增、修改、续费、归档/出机资产，或用户上传多张截图/PDF 账单）必须调用 propose_* 系列工具为每项需要变更的资产生成待确认提案（Human-in-the-loop），绝不能声称已经直接修改了正式账本，应提示用户在下方提案卡片中选择合适图标并点击“确认入库”。
 3. 回复一律使用简洁、清晰的中文。`, today))
 
 	einoMsgs := make([]*schema.Message, 0, len(in.Messages)+2)
@@ -102,10 +111,7 @@ func (s *Service) Chat(ctx context.Context, userID string, in ChatInput, cb *Cha
 
 	for idx, m := range in.Messages {
 		role := strings.ToLower(strings.TrimSpace(m.Role))
-		imgB64, imgMime := normalizeBase64Image(m.ImageBase64, m.ImageMIMEType)
-		if idx == len(in.Messages)-1 && imgB64 == "" && len(in.Attachments) > 0 {
-			imgB64, imgMime = normalizeBase64Image(in.Attachments[0].ImageBase64, in.Attachments[0].MIMEType)
-		}
+		isLast := idx == len(in.Messages)-1
 
 		switch role {
 		case "assistant":
@@ -113,30 +119,64 @@ func (s *Service) Chat(ctx context.Context, userID string, in ChatInput, cb *Cha
 		case "system":
 			// skip external system injection
 		default:
-			if imgB64 != "" {
-				b64Copy := imgB64
-				textPart := strings.TrimSpace(m.Content)
-				if textPart == "" {
-					textPart = "请分析这张账单或资产截图并生成待确认提案。"
+			var extraImgs []ChatAttachment
+			extraImgs = append(extraImgs, m.Images...)
+			if isLast && len(in.Attachments) > 0 {
+				extraImgs = append(extraImgs, in.Attachments...)
+			}
+			turnImages, imgErr := collectNormalizedImages(m.ImageBase64, m.ImageMIMEType, extraImgs)
+			if imgErr != nil {
+				return ChatResponse{}, imgErr
+			}
+
+			msgPDFBlocks, _, mPdfErr := resolvePDFTextBlocks(m.PDFs)
+			if mPdfErr != nil {
+				return ChatResponse{}, mPdfErr
+			}
+			textSlices := []string{}
+			if strings.TrimSpace(m.Content) != "" {
+				textSlices = append(textSlices, strings.TrimSpace(m.Content))
+			}
+			if len(msgPDFBlocks) > 0 {
+				textSlices = append(textSlices, msgPDFBlocks...)
+			}
+			if isLast && len(topPDFBlocks) > 0 {
+				textSlices = append(textSlices, topPDFBlocks...)
+			}
+			combinedUserText := strings.TrimSpace(strings.Join(textSlices, "\n\n"))
+
+			if len(turnImages) > 0 {
+				if combinedUserText == "" {
+					if len(turnImages) == 1 {
+						combinedUserText = "请分析这张账单或资产截图并生成待确认提案。"
+					} else {
+						combinedUserText = fmt.Sprintf("请分析这 %d 张账单或资产截图（或 PDF 页面）并生成待确认提案。", len(turnImages))
+					}
+				}
+				parts := make([]schema.MessageInputPart, 0, len(turnImages)+1)
+				parts = append(parts, schema.MessageInputPart{
+					Type: schema.ChatMessagePartTypeText,
+					Text: combinedUserText,
+				})
+				for i := range turnImages {
+					b64Copy := turnImages[i].ImageBase64
+					parts = append(parts, schema.MessageInputPart{
+						Type: schema.ChatMessagePartTypeImageURL,
+						Image: &schema.MessageInputImage{
+							MessagePartCommon: schema.MessagePartCommon{
+								Base64Data: &b64Copy,
+								MIMEType:   turnImages[i].MIMEType,
+							},
+							Detail: schema.ImageURLDetailHigh,
+						},
+					})
 				}
 				einoMsgs = append(einoMsgs, &schema.Message{
-					Role: schema.User,
-					UserInputMultiContent: []schema.MessageInputPart{
-						{Type: schema.ChatMessagePartTypeText, Text: textPart},
-						{
-							Type: schema.ChatMessagePartTypeImageURL,
-							Image: &schema.MessageInputImage{
-								MessagePartCommon: schema.MessagePartCommon{
-									Base64Data: &b64Copy,
-									MIMEType:   imgMime,
-								},
-								Detail: schema.ImageURLDetailHigh,
-							},
-						},
-					},
+					Role:                  schema.User,
+					UserInputMultiContent: parts,
 				})
 			} else {
-				einoMsgs = append(einoMsgs, schema.UserMessage(m.Content))
+				einoMsgs = append(einoMsgs, schema.UserMessage(combinedUserText))
 			}
 		}
 	}
@@ -819,16 +859,22 @@ func (s *Service) deterministicChatFallback(
 	cb *ChatStreamCallbacks,
 ) (ChatResponse, error) {
 	lastText := ""
-	var lastImgB64, lastImgMime string
+	var lastSingleB64, lastSingleMime string
+	var lastMsgImages []ChatAttachment
+	var lastPDFs []PDFAttachment
 	if len(in.Messages) > 0 {
 		last := in.Messages[len(in.Messages)-1]
 		lastText = strings.TrimSpace(last.Content)
-		lastImgB64 = last.ImageBase64
-		lastImgMime = last.ImageMIMEType
+		lastSingleB64 = last.ImageBase64
+		lastSingleMime = last.ImageMIMEType
+		lastMsgImages = append(lastMsgImages, last.Images...)
+		lastPDFs = append(lastPDFs, last.PDFs...)
 	}
-	if lastImgB64 == "" && len(in.Attachments) > 0 {
-		lastImgB64 = in.Attachments[0].ImageBase64
-		lastImgMime = in.Attachments[0].MIMEType
+	lastMsgImages = append(lastMsgImages, in.Attachments...)
+	lastPDFs = append(lastPDFs, in.PDFs...)
+	lastImages, imgErr := collectNormalizedImages(lastSingleB64, lastSingleMime, lastMsgImages)
+	if imgErr != nil {
+		return ChatResponse{}, imgErr
 	}
 
 	lower := strings.ToLower(lastText)
@@ -875,10 +921,11 @@ func (s *Service) deterministicChatFallback(
 		return ChatResponse{Reply: reply, Cards: cards, Proposals: proposals}, nil
 	}
 
-	// 2. Write / ingestion intent (attached image, explicit record keywords, or money amount present without query words)
+	// 2. Write / ingestion intent (attached images/PDFs, explicit record keywords, or money amount present without query words)
 	isQueryWord := strings.Contains(lower, "多少") || strings.Contains(lower, "哪些") || strings.Contains(lower, "查") || strings.Contains(lower, "汇总") || strings.Contains(lower, "统计")
 	hasMoney := reMoneySym.MatchString(lastText) || reMoneyCode.MatchString(lastText) || reCodeMoney.MatchString(lastText)
-	isWriteIntent := lastImgB64 != "" ||
+	isWriteIntent := len(lastImages) > 0 ||
+		len(lastPDFs) > 0 ||
 		strings.Contains(lower, "记一笔") ||
 		strings.Contains(lower, "录入") ||
 		strings.Contains(lower, "新增") ||
@@ -888,10 +935,10 @@ func (s *Service) deterministicChatFallback(
 
 	if isWriteIntent {
 		props, err := s.IngestMultimodal(ctx, userID, IngestInput{
-			Source:      "web_cmdk",
-			Text:        lastText,
-			ImageBase64: lastImgB64,
-			MIMEType:    lastImgMime,
+			Source: "web_cmdk",
+			Text:   lastText,
+			Images: lastImages,
+			PDFs:   lastPDFs,
 		})
 		if err != nil {
 			return ChatResponse{}, err

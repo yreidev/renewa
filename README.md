@@ -17,10 +17,10 @@
 - **多渠道通知与 iCal 日历订阅**：基于 `shoutrrr` 与签名适配器支持 Telegram、Bark、SMTP 邮件、企业微信、飞书、ntfy 与自定义 Webhook，支持静默时间窗、`(user_id, dedupe_key)` 幂等防重发，以及标准 RFC 5545 `.ics` 日历订阅源。
 - **内置多模态智能 Agent（`cloudwego/eino` BYOK）与双向入口**：
   - 支持 OpenAI / Anthropic Claude / Google Gemini / OpenAI-Compatible（DeepSeek、OpenRouter、Ollama 等）自由配置；
-  - 全局 `⌘K` 智能副驾与拖拽截图录入，自动识别商家/金额/周期/VPS 规格、匹配已有资产去重并附带多个候选品牌图标供点选确认；
+  - 全局 `⌘K` 智能副驾与拖拽录入：支持**多张图片批量上传 / 连续粘贴**与 **PDF 账单解析**（文字层 PDF 纯 Go 直接提取，扫描件 PDF 自动转图像交由视觉模型识别），自动识别商家/金额/周期/VPS 规格、匹配已有资产去重并附带多个候选品牌图标供点选确认；
   - Watchdog 主动巡检长期离线但仍开启自动续费的“吃灰 VPS”与临近退订截止日的试用项；
-  - 支持 Telegram Bot（`telebot.v4`）双向转发录入、内联按钮确认入库与对话查账；
-  - 支持 IMAP（`go-imap/v2` + `enmime`）增量轮询与入站 Webhook 自动抓取账单邮件入“待确认收件箱”。
+  - 支持 Telegram Bot（`telebot.v4`）双向转发截图、原图或 PDF 账单文件录入、内联按钮确认入库与对话查账；
+  - 支持 IMAP（`go-imap/v2` + `enmime`）增量轮询与入站 Webhook 自动抓取账单邮件（含邮件正文与 `.pdf` 账单附件）入“待确认收件箱”。
 - **开放导入导出**：原生 JSON 备份恢复，并兼容导入 **Wallos** 与 **Renewlet** 导出文件。
 
 ---

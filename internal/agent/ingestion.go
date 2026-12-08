@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,15 +21,17 @@ import (
 	"golang.org/x/net/html"
 )
 
-// IngestInput accepts multimodal inputs from Web ⌘K/drop, Telegram Bot, IMAP, or Mail Webhooks.
+// IngestInput accepts multimodal inputs (single/multi images, PDFs, text, URLs, or MIME emails).
 type IngestInput struct {
-	Source         string  `json:"source"`
-	Text           string  `json:"text"`
-	ImageBase64    string  `json:"imageBase64"`
-	MIMEType       string  `json:"mimeType"`
-	URL            string  `json:"url"`
-	RawEmail       string  `json:"rawEmail"`
-	AttachmentPath *string `json:"attachmentPath,omitempty"`
+	Source         string           `json:"source"`
+	Text           string           `json:"text"`
+	ImageBase64    string           `json:"imageBase64"`
+	MIMEType       string           `json:"mimeType"`
+	Images         []ChatAttachment `json:"images,omitempty"`
+	PDFs           []PDFAttachment  `json:"pdfs,omitempty"`
+	URL            string           `json:"url"`
+	RawEmail       string           `json:"rawEmail"`
+	AttachmentPath *string          `json:"attachmentPath,omitempty"`
 }
 
 type extractedItem struct {
@@ -75,7 +78,7 @@ type extractedItem struct {
 	} `json:"domain,omitempty"`
 }
 
-// IngestMultimodal parses unstructured text, screenshots, URLs, or billing emails into pending proposals.
+// IngestMultimodal parses unstructured text, screenshots, PDFs, URLs, or billing emails into pending proposals.
 func (s *Service) IngestMultimodal(ctx context.Context, userID string, in IngestInput) ([]model.AgentProposal, error) {
 	source := strings.TrimSpace(in.Source)
 	if source == "" {
@@ -87,16 +90,26 @@ func (s *Service) IngestMultimodal(ctx context.Context, userID string, in Ingest
 		combinedParts = append(combinedParts, strings.TrimSpace(in.Text))
 	}
 
+	var emailImages []ChatAttachment
 	if strings.TrimSpace(in.RawEmail) != "" {
-		emailText := parseRawEmailText(in.RawEmail)
+		emailText, parsedImgs := parseRawEmailEnvelope(in.RawEmail)
 		if emailText != "" {
 			combinedParts = append(combinedParts, emailText)
 		}
+		emailImages = parsedImgs
+	}
+
+	pdfBlocks, scannedNoTextCount, pdfErr := resolvePDFTextBlocks(in.PDFs)
+	if pdfErr != nil {
+		return nil, pdfErr
+	}
+	if len(pdfBlocks) > 0 {
+		combinedParts = append(combinedParts, pdfBlocks...)
 	}
 
 	if strings.TrimSpace(in.URL) != "" {
 		if s.cfg.DemoMode {
-			return nil, ledger.NewError(http.StatusForbidden, "DEMO_MODE_RESTRICTED", "演示模式下已禁止抓取外部网页，请直接粘贴账单文本或截图")
+			return nil, ledger.NewError(http.StatusForbidden, "DEMO_MODE_RESTRICTED", "演示模式下已禁止抓取外部网页，请直接粘贴账单文本、PDF 或截图")
 		}
 		pageText, err := s.fetchSafeWebpageText(ctx, strings.TrimSpace(in.URL))
 		if err != nil {
@@ -105,11 +118,26 @@ func (s *Service) IngestMultimodal(ctx context.Context, userID string, in Ingest
 		combinedParts = append(combinedParts, fmt.Sprintf("Source URL: %s\n%s", strings.TrimSpace(in.URL), pageText))
 	}
 
-	cleanB64, mimeType := normalizeBase64Image(in.ImageBase64, in.MIMEType)
+	mergedImagesInput := make([]ChatAttachment, 0, len(in.Images)+len(emailImages))
+	mergedImagesInput = append(mergedImagesInput, in.Images...)
+	mergedImagesInput = append(mergedImagesInput, emailImages...)
+
+	images, imgErr := collectNormalizedImages(in.ImageBase64, in.MIMEType, mergedImagesInput)
+	if imgErr != nil {
+		return nil, imgErr
+	}
+	hasImages := len(images) > 0
 	combinedText := strings.TrimSpace(strings.Join(combinedParts, "\n\n"))
 
-	if combinedText == "" && cleanB64 == "" {
-		return nil, ledger.NewError(http.StatusBadRequest, "EMPTY_INGEST_INPUT", "请提供文本、账单邮件、网页链接或截图")
+	if combinedText == "" && !hasImages {
+		if scannedNoTextCount > 0 {
+			return nil, ledger.NewError(
+				http.StatusUnprocessableEntity,
+				"SCANNED_PDF_NO_TEXT",
+				"该 PDF 为纯扫描图片且无文字层；请通过 Web 页面上传（自动渲染页面交由视觉模型识别）或直接上传账单截图",
+			)
+		}
+		return nil, ledger.NewError(http.StatusBadRequest, "EMPTY_INGEST_INPUT", "请提供文本、PDF 账单、账单邮件、网页链接或截图")
 	}
 
 	existingAssets, _, err := s.assets.ListAssets(ctx, userID, ledger.AssetFilter{})
@@ -118,19 +146,19 @@ func (s *Service) IngestMultimodal(ctx context.Context, userID string, in Ingest
 	}
 
 	var extracted []extractedItem
-	if llmItems, llmErr := s.extractWithModelTyped(ctx, userID, combinedText, cleanB64, mimeType, existingAssets); llmErr == nil && len(llmItems) > 0 {
+	if llmItems, llmErr := s.extractWithModelTyped(ctx, userID, combinedText, images, existingAssets); llmErr == nil && len(llmItems) > 0 {
 		extracted = llmItems
 	} else if llmErr != nil && !errors.Is(llmErr, ErrNoActiveModel) && combinedText == "" {
 		return nil, ledger.NewError(http.StatusBadGateway, "VISION_EXTRACT_FAILED", fmt.Sprintf("视觉模型解析截图失败: %v", llmErr))
 	}
 
 	if len(extracted) == 0 {
-		extracted = s.deterministicExtractAssets(combinedText, strings.TrimSpace(in.URL), cleanB64 != "")
+		extracted = s.deterministicExtractAssetsBatch(combinedText, strings.TrimSpace(in.URL), images)
 	}
 
 	rawExcerpt := combinedText
-	if rawExcerpt == "" && cleanB64 != "" {
-		rawExcerpt = "[多模态图片截图输入]"
+	if rawExcerpt == "" && hasImages {
+		rawExcerpt = fmt.Sprintf("[多模态图片截图输入 × %d 张]", len(images))
 	}
 	if len(rawExcerpt) > 4000 {
 		rawExcerpt = rawExcerpt[:4000]
@@ -149,10 +177,11 @@ func (s *Service) IngestMultimodal(ctx context.Context, userID string, in Ingest
 
 func (s *Service) extractWithModelTyped(
 	ctx context.Context,
-	userID, text, imageB64, mimeType string,
+	userID, text string,
+	images []ChatAttachment,
 	existing []model.AssetEnriched,
 ) ([]extractedItem, error) {
-	cm, _, err := s.BuildChatModel(ctx, userID, imageB64 != "")
+	cm, _, err := s.BuildChatModel(ctx, userID, len(images) > 0)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +226,8 @@ func (s *Service) extractWithModelTyped(
 
 	sysPrompt := fmt.Sprintf(`You are Renewa's deterministic financial & infrastructure extraction engine.
 Today's date is %s.
-Extract all subscriptions, VPS servers, domains, or SSL certificates from the user's input.
+Extract all subscriptions, VPS servers, domains, or SSL certificates from the user's input (which may contain multiple screenshots, scanned PDF invoice pages, or extracted PDF invoice text).
+If multiple images show pages of the SAME single invoice, merge them into one item; if multiple images or PDFs show DISTINCT subscriptions/servers, output one item per distinct asset.
 Compare against the user's existing assets JSON below to detect renewals or updates (match by IP, domain, or provider+name):
 EXISTING_ASSETS=%s
 
@@ -247,27 +277,36 @@ Respond ONLY with valid JSON matching this exact structure (no markdown commenta
 }`, today, string(existingJSON))
 
 	var userMsg *schema.Message
-	if imageB64 != "" {
+	if len(images) > 0 {
 		promptText := text
 		if promptText == "" {
-			promptText = "请识别这张账单/订单/VPS面板截图中的订阅或服务器信息并输出结构化 JSON。"
+			if len(images) == 1 {
+				promptText = "请识别这张账单/订单/VPS面板截图中的订阅或服务器信息并输出结构化 JSON。"
+			} else {
+				promptText = fmt.Sprintf("请识别这 %d 张账单/订单截图（或 PDF 账单页面）中的所有订阅或服务器信息并输出结构化 JSON。", len(images))
+			}
 		}
-		b64Copy := imageB64
-		userMsg = &schema.Message{
-			Role: schema.User,
-			UserInputMultiContent: []schema.MessageInputPart{
-				{Type: schema.ChatMessagePartTypeText, Text: promptText},
-				{
-					Type: schema.ChatMessagePartTypeImageURL,
-					Image: &schema.MessageInputImage{
-						MessagePartCommon: schema.MessagePartCommon{
-							Base64Data: &b64Copy,
-							MIMEType:   mimeType,
-						},
-						Detail: schema.ImageURLDetailHigh,
+		parts := make([]schema.MessageInputPart, 0, len(images)+1)
+		parts = append(parts, schema.MessageInputPart{
+			Type: schema.ChatMessagePartTypeText,
+			Text: promptText,
+		})
+		for i := range images {
+			b64Copy := images[i].ImageBase64
+			parts = append(parts, schema.MessageInputPart{
+				Type: schema.ChatMessagePartTypeImageURL,
+				Image: &schema.MessageInputImage{
+					MessagePartCommon: schema.MessagePartCommon{
+						Base64Data: &b64Copy,
+						MIMEType:   images[i].MIMEType,
 					},
+					Detail: schema.ImageURLDetailHigh,
 				},
-			},
+			})
+		}
+		userMsg = &schema.Message{
+			Role:                  schema.User,
+			UserInputMultiContent: parts,
 		}
 	} else {
 		userMsg = schema.UserMessage(text)
@@ -335,6 +374,7 @@ var knownBrands = []brandRule{
 	{[]string{"bilibili", "大会员", "哔哩哔哩"}, "哔哩哔哩大会员", "Bilibili", "subscription", "流媒体", "bilibili", "https://www.bilibili.com"},
 	{[]string{"1password"}, "1Password", "1Password", "subscription", "效率安全", "1password", "https://1password.com"},
 	{[]string{"hetzner"}, "Hetzner Cloud VPS", "Hetzner", "vps", "海外云主机", "hetzner", "https://console.hetzner.cloud"},
+	{[]string{"ovhcloud", "ovh"}, "OVHcloud VPS", "OVHcloud", "vps", "海外云主机", "ovh", "https://www.ovhcloud.com"},
 	{[]string{"bandwagon", "搬瓦工", "bwh"}, "BandwagonHOST CN2 GIA", "BandwagonHOST", "vps", "海外云主机", "bandwagonhost", "https://bwh81.net"},
 	{[]string{"dmit"}, "DMIT Premium VPS", "DMIT", "vps", "海外云主机", "dmit", "https://www.dmit.io"},
 	{[]string{"racknerd"}, "RackNerd KVM VPS", "RackNerd", "vps", "海外云主机", "racknerd", "https://my.racknerd.com"},
@@ -344,6 +384,43 @@ var knownBrands = []brandRule{
 	{[]string{"cloudflare"}, "Cloudflare Domain", "Cloudflare", "domain", "域名服务", "cloudflare", "https://dash.cloudflare.com"},
 	{[]string{"namecheap"}, "Namecheap Domain", "Namecheap", "domain", "域名服务", "namecheap", "https://www.namecheap.com"},
 	{[]string{"porkbun"}, "Porkbun Domain", "Porkbun", "domain", "域名服务", "porkbun", "https://porkbun.com"},
+}
+
+func (s *Service) deterministicExtractAssetsBatch(text, sourceURL string, images []ChatAttachment) []extractedItem {
+	// If multiple PDF sections exist in deterministic fallback mode, extract each PDF invoice independently.
+	const pdfMarker = "[PDF 账单附件:"
+	if strings.Count(text, pdfMarker) > 1 {
+		rawChunks := strings.Split(text, pdfMarker)
+		var out []extractedItem
+		for idx, chunk := range rawChunks {
+			trimmed := strings.TrimSpace(chunk)
+			if trimmed == "" {
+				continue
+			}
+			if idx > 0 {
+				trimmed = pdfMarker + " " + trimmed
+			}
+			out = append(out, s.deterministicExtractAssets(trimmed, sourceURL, len(images) > 0)...)
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	// If only images (no text) and multiple distinct images were uploaded in fallback mode, create one placeholder per image (up to 4)
+	if strings.TrimSpace(text) == "" && len(images) > 1 {
+		limit := len(images)
+		if limit > 4 {
+			limit = 4
+		}
+		out := make([]extractedItem, 0, limit)
+		for i := 0; i < limit; i++ {
+			hint := strings.TrimSpace(images[i].Name)
+			items := s.deterministicExtractAssets(hint, sourceURL, true)
+			out = append(out, items...)
+		}
+		return out
+	}
+	return s.deterministicExtractAssets(text, sourceURL, len(images) > 0)
 }
 
 func (s *Service) deterministicExtractAssets(text, sourceURL string, hadImage bool) []extractedItem {
@@ -896,9 +973,14 @@ func normalizeBase64Image(rawB64, rawMime string) (string, string) {
 }
 
 func parseRawEmailText(raw string) string {
+	txt, _ := parseRawEmailEnvelope(raw)
+	return txt
+}
+
+func parseRawEmailEnvelope(raw string) (string, []ChatAttachment) {
 	env, err := enmime.ReadEnvelope(strings.NewReader(raw))
 	if err != nil || env == nil {
-		return strings.TrimSpace(raw)
+		return strings.TrimSpace(raw), nil
 	}
 	parts := []string{}
 	if subj := strings.TrimSpace(env.GetHeader("Subject")); subj != "" {
@@ -917,7 +999,53 @@ func parseRawEmailText(raw string) string {
 	if body != "" {
 		parts = append(parts, body)
 	}
-	return strings.TrimSpace(strings.Join(parts, "\n"))
+
+	var emailImages []ChatAttachment
+	allParts := make([]*enmime.Part, 0, len(env.Attachments)+len(env.Inlines))
+	allParts = append(allParts, env.Attachments...)
+	allParts = append(allParts, env.Inlines...)
+
+	pdfCount := 0
+	for _, att := range allParts {
+		if att == nil || len(att.Content) == 0 {
+			continue
+		}
+		ct := strings.ToLower(strings.TrimSpace(att.ContentType))
+		fn := strings.TrimSpace(att.FileName)
+		lowerFn := strings.ToLower(fn)
+
+		if (ct == "application/pdf" || strings.HasSuffix(lowerFn, ".pdf")) && pdfCount < MaxPDFsPerRequest && len(att.Content) <= MaxPDFBytes {
+			pdfCount++
+			if fn == "" {
+				fn = fmt.Sprintf("attachment-%d.pdf", pdfCount)
+			}
+			if pdfText, pages, pErr := ExtractPDFText(att.Content, 10); pErr == nil && countNonSpaceRunes(pdfText) > 0 {
+				parts = append(parts, fmt.Sprintf("[邮件 PDF 账单附件: %s (共 %d 页)]\n%s", fn, pages, pdfText))
+			}
+			continue
+		}
+
+		isSupportedImg := ct == "image/png" || ct == "image/jpeg" || ct == "image/webp" ||
+			strings.HasSuffix(lowerFn, ".png") || strings.HasSuffix(lowerFn, ".jpg") || strings.HasSuffix(lowerFn, ".jpeg") || strings.HasSuffix(lowerFn, ".webp")
+		if isSupportedImg && len(emailImages) < 4 && len(att.Content) >= 2048 && len(att.Content) <= 6*1024*1024 {
+			mime := ct
+			if !strings.HasPrefix(mime, "image/") {
+				mime = "image/png"
+				if strings.HasSuffix(lowerFn, ".jpg") || strings.HasSuffix(lowerFn, ".jpeg") {
+					mime = "image/jpeg"
+				} else if strings.HasSuffix(lowerFn, ".webp") {
+					mime = "image/webp"
+				}
+			}
+			emailImages = append(emailImages, ChatAttachment{
+				Name:        fn,
+				ImageBase64: base64.StdEncoding.EncodeToString(att.Content),
+				MIMEType:    mime,
+			})
+		}
+	}
+
+	return strings.TrimSpace(strings.Join(parts, "\n\n")), emailImages
 }
 
 func (s *Service) fetchSafeWebpageText(ctx context.Context, targetURL string) (string, error) {

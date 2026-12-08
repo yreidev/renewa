@@ -1066,7 +1066,7 @@ func (a *App) buildRouter() chi.Router {
 
 			authed.Post("/agent/ingest", func(w http.ResponseWriter, r *http.Request) {
 				var in agent.IngestInput
-				if err := decodeJSONLimit(r, &in, 12*1024*1024); err != nil {
+				if err := decodeJSONLimit(r, &in, 25*1024*1024); err != nil {
 					writeError(w, err)
 					return
 				}
@@ -1080,7 +1080,7 @@ func (a *App) buildRouter() chi.Router {
 
 			authed.Post("/agent/chat", func(w http.ResponseWriter, r *http.Request) {
 				var in agent.ChatInput
-				if err := decodeJSONLimit(r, &in, 12*1024*1024); err != nil {
+				if err := decodeJSONLimit(r, &in, 25*1024*1024); err != nil {
 					writeError(w, err)
 					return
 				}
@@ -1333,9 +1333,23 @@ func serveFSFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, relPath str
 		return
 	}
 	ext := strings.ToLower(filepath.Ext(relPath))
-	ct := mime.TypeByExtension(ext)
-	if ct == "" {
-		ct = http.DetectContentType(data)
+	var ct string
+	switch ext {
+	case ".js", ".mjs":
+		ct = "text/javascript; charset=utf-8"
+	case ".css":
+		ct = "text/css; charset=utf-8"
+	case ".svg":
+		ct = "image/svg+xml"
+	case ".wasm":
+		ct = "application/wasm"
+	case ".woff2":
+		ct = "font/woff2"
+	default:
+		ct = mime.TypeByExtension(ext)
+		if ct == "" {
+			ct = http.DetectContentType(data)
+		}
 	}
 	w.Header().Set("Content-Type", ct)
 	if strings.HasPrefix(relPath, "assets/") {

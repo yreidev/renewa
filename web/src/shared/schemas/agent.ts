@@ -306,16 +306,41 @@ export const MultimodalExtractedAssetSchema = z.object({
 });
 export type MultimodalExtractedAsset = z.infer<typeof MultimodalExtractedAssetSchema>;
 
+export const AgentImageMimeSchema = z.enum([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+
+export const AgentImageAttachmentSchema = z.object({
+  name: z.string().max(255).optional(),
+  imageBase64: z.string().max(15_000_000),
+  mimeType: AgentImageMimeSchema,
+});
+export type AgentImageAttachment = z.infer<typeof AgentImageAttachmentSchema>;
+
+export const AgentPdfAttachmentSchema = z.object({
+  name: z.string().max(255).optional(),
+  base64: z.string().max(30_000_000).optional(),
+  extractedText: z.string().max(50_000).optional(),
+});
+export type AgentPdfAttachment = z.infer<typeof AgentPdfAttachmentSchema>;
+
 export const AgentChatMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string().max(20000),
   imageBase64: z.string().max(15_000_000).optional(),
-  imageMimeType: z.enum(["image/png", "image/jpeg", "image/webp", "image/gif"]).optional(),
+  imageMimeType: AgentImageMimeSchema.optional(),
+  images: z.array(AgentImageAttachmentSchema).max(8).optional(),
+  pdfs: z.array(AgentPdfAttachmentSchema).max(4).optional(),
 });
 export type AgentChatMessage = z.infer<typeof AgentChatMessageSchema>;
 
 export const AgentChatRequestSchema = z.object({
   messages: z.array(AgentChatMessageSchema).min(1).max(50),
+  attachments: z.array(AgentImageAttachmentSchema).max(8).optional(),
+  pdfs: z.array(AgentPdfAttachmentSchema).max(4).optional(),
   source: ProposalSourceSchema.default("web_cmdk"),
 });
 export type AgentChatRequest = z.infer<typeof AgentChatRequestSchema>;

@@ -460,6 +460,8 @@ export const api = {
     text?: string;
     imageBase64?: string;
     mimeType?: string;
+    images?: Array<{ name?: string; imageBase64: string; mimeType: string }>;
+    pdfs?: Array<{ name?: string; base64?: string; extractedText?: string }>;
     url?: string;
     rawEmail?: string;
   }) =>
@@ -471,7 +473,8 @@ export const api = {
   chatWithAgent: async (
     input: {
       messages: AgentChatMessage[];
-      attachments?: Array<{ imageBase64: string; mimeType: string }>;
+      attachments?: Array<{ name?: string; imageBase64: string; mimeType: string }>;
+      pdfs?: Array<{ name?: string; base64?: string; extractedText?: string }>;
       stream?: boolean;
     },
     callbacks?: StreamChatCallbacks,

@@ -15,6 +15,7 @@ import {
   Activity,
   ArrowUpRight,
   CalendarDays,
+  FileText,
   ImagePlus,
   Inbox,
   LayoutDashboard,
@@ -30,18 +31,35 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BrandAvatar } from "@/components/common/BrandAvatar";
 import { MoneyText } from "@/components/common/PrivacyValue";
-import { fileToCmdKAttachment, useCmdK, type CmdKAttachment } from "@/contexts/cmdk-context";
+import {
+  ACCEPT_MULTIMODAL_FILES,
+  MAX_MULTIMODAL_ATTACHMENTS,
+  buildMultimodalPayload,
+  filesToCmdKAttachments,
+  isSupportedMultimodalFile,
+  useCmdK,
+  type CmdKAttachment,
+} from "@/contexts/cmdk-context";
 import { api } from "@/lib/api";
 import { ASSET_KIND_LABELS } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import type { AgentChatCard } from "@/lib/types";
 import { ProposalDiffCard } from "./ProposalDiffCard";
 
+interface TurnAttachmentPreview {
+  id: string;
+  kind: "image" | "pdf";
+  name: string;
+  previewUrl?: string;
+  pageCount?: number;
+  scannedRenderedCount?: number;
+}
+
 interface ChatTurn {
   id: string;
   role: "user" | "assistant";
   content: string;
-  attachmentUrl?: string;
+  attachments?: TurnAttachmentPreview[];
   cards?: AgentChatCard[];
   proposals?: AgentProposal[];
   streaming?: boolean;
@@ -63,7 +81,7 @@ const QUICK_PROMPTS = [
 ];
 
 export function CmdKPaletteModal() {
-  const { isOpen, setOpen, mode, setMode, pendingAttachment, pendingPrompt, clearPending } =
+  const { isOpen, setOpen, mode, setMode, pendingAttachments, pendingPrompt, clearPending } =
     useCmdK();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -72,7 +90,8 @@ export function CmdKPaletteModal() {
   const [prompt, setPrompt] = useState("");
   const [urlInput, setUrlInput] = useState("");
   const [showUrlBar, setShowUrlBar] = useState(false);
-  const [attachment, setAttachment] = useState<CmdKAttachment | null>(null);
+  const [attachments, setAttachments] = useState<CmdKAttachment[]>([]);
+  const [isParsingFiles, setIsParsingFiles] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -88,12 +107,16 @@ export function CmdKPaletteModal() {
   });
 
   useEffect(() => {
-    if (isOpen && (pendingAttachment || pendingPrompt)) {
-      if (pendingAttachment) setAttachment(pendingAttachment);
+    if (isOpen && (pendingAttachments.length > 0 || pendingPrompt)) {
+      if (pendingAttachments.length > 0) {
+        setAttachments((prev) =>
+          [...prev, ...pendingAttachments].slice(0, MAX_MULTIMODAL_ATTACHMENTS),
+        );
+      }
       if (pendingPrompt) setPrompt(pendingPrompt);
       clearPending();
     }
-  }, [isOpen, pendingAttachment, pendingPrompt, clearPending]);
+  }, [isOpen, pendingAttachments, pendingPrompt, clearPending]);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -129,26 +152,60 @@ export function CmdKPaletteModal() {
       .slice(0, 8);
   }, [assetsQuery.data?.items, searchQuery]);
 
-  const handleAttachFile = async (file: File) => {
+  const handleAttachFiles = async (fileList: FileList | File[]) => {
+    const candidates = Array.from(fileList).filter(isSupportedMultimodalFile);
+    if (candidates.length === 0) {
+      toast.warning("仅支持 PDF 账单（.pdf）或 PNG / JPG / WebP / GIF 图片");
+      return;
+    }
+    const remainingSlots = MAX_MULTIMODAL_ATTACHMENTS - attachments.length;
+    if (remainingSlots <= 0) {
+      toast.warning(`单次最多附加 ${MAX_MULTIMODAL_ATTACHMENTS} 个账单文件`);
+      return;
+    }
+    if (candidates.length > remainingSlots) {
+      toast.info(`单次上限 ${MAX_MULTIMODAL_ATTACHMENTS} 个附件，已自动选取前 ${remainingSlots} 个`);
+    }
+
+    setIsParsingFiles(true);
     try {
-      const next = await fileToCmdKAttachment(file);
-      setAttachment(next);
+      const parsed = await filesToCmdKAttachments(candidates, remainingSlots);
+      setAttachments((prev) => [...prev, ...parsed].slice(0, MAX_MULTIMODAL_ATTACHMENTS));
       setMode("agent");
     } catch (err) {
-      toast.danger(err instanceof Error ? err.message : "图片读取失败");
+      toast.danger(err instanceof Error ? err.message : "附件读取失败");
+    } finally {
+      setIsParsingFiles(false);
     }
   };
 
+  const toTurnPreviews = (items: CmdKAttachment[]): TurnAttachmentPreview[] =>
+    items.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      name: item.name,
+      previewUrl: item.dataUrl || undefined,
+      pageCount: item.pageCount,
+      scannedRenderedCount: item.renderedPages?.length,
+    }));
+
   const handleDirectIngest = async () => {
-    if (!prompt.trim() && !attachment && !urlInput.trim()) return;
+    if (!prompt.trim() && attachments.length === 0 && !urlInput.trim()) return;
     setIsSending(true);
     const userTurnId = `u-${Date.now()}`;
     const assistantTurnId = `a-${Date.now()}`;
 
+    const currentAttachments = attachments;
+    const { images, pdfs } = buildMultimodalPayload(currentAttachments);
+
     const summaryInput = [
       prompt.trim() || null,
       urlInput.trim() ? `URL: ${urlInput.trim()}` : null,
-      attachment ? `[图片附件: ${attachment.name}]` : null,
+      ...currentAttachments.map((a) =>
+        a.kind === "pdf"
+          ? `[PDF 账单: ${a.name}${a.pageCount ? ` · ${a.pageCount} 页` : ""}]`
+          : `[图片截图: ${a.name}]`,
+      ),
     ]
       .filter(Boolean)
       .join("\n");
@@ -159,7 +216,7 @@ export function CmdKPaletteModal() {
         id: userTurnId,
         role: "user",
         content: summaryInput,
-        attachmentUrl: attachment?.dataUrl,
+        attachments: toTurnPreviews(currentAttachments),
       },
       {
         id: assistantTurnId,
@@ -170,16 +227,16 @@ export function CmdKPaletteModal() {
     ]);
 
     const payload = {
-      source: attachment ? ("web_drop" as const) : ("web_cmdk" as const),
+      source: currentAttachments.length > 0 ? ("web_drop" as const) : ("web_cmdk" as const),
       text: prompt.trim() || undefined,
-      imageBase64: attachment?.base64,
-      mimeType: attachment?.mimeType,
+      images: images.length > 0 ? images : undefined,
+      pdfs: pdfs.length > 0 ? pdfs : undefined,
       url: urlInput.trim() || undefined,
     };
 
     setPrompt("");
     setUrlInput("");
-    setAttachment(null);
+    setAttachments([]);
     setShowUrlBar(false);
 
     try {
@@ -216,10 +273,10 @@ export function CmdKPaletteModal() {
 
   const handleChatSend = async (customText?: string) => {
     const text = (customText ?? prompt).trim();
-    if (!text && !attachment && !urlInput.trim()) return;
+    if (!text && attachments.length === 0 && !urlInput.trim()) return;
 
-    // If URL is provided or user attached an image without a question, prefer direct multimodal ingest
-    if (urlInput.trim() || (attachment && !text)) {
+    // If URL is provided or user attached images/PDFs without a conversational question, run direct multimodal ingest
+    if (urlInput.trim() || (attachments.length > 0 && !text)) {
       await handleDirectIngest();
       return;
     }
@@ -228,6 +285,9 @@ export function CmdKPaletteModal() {
     const userTurnId = `u-${Date.now()}`;
     const assistantTurnId = `a-${Date.now()}`;
 
+    const currentAttachments = attachments;
+    const { images, pdfs } = buildMultimodalPayload(currentAttachments);
+
     const historyMessages: AgentChatMessage[] = [
       ...turns
         .filter((t) => !t.streaming)
@@ -235,20 +295,18 @@ export function CmdKPaletteModal() {
       {
         role: "user" as const,
         content: text,
-        ...(attachment
-          ? { imageBase64: attachment.base64, imageMimeType: attachment.mimeType }
-          : {}),
+        ...(images.length > 0 ? { images } : {}),
+        ...(pdfs.length > 0 ? { pdfs } : {}),
       },
     ];
 
-    const currentAttachment = attachment;
     setTurns((prev) => [
       ...prev,
       {
         id: userTurnId,
         role: "user",
         content: text,
-        attachmentUrl: currentAttachment?.dataUrl,
+        attachments: currentAttachments.length > 0 ? toTurnPreviews(currentAttachments) : undefined,
       },
       {
         id: assistantTurnId,
@@ -261,15 +319,14 @@ export function CmdKPaletteModal() {
     ]);
 
     setPrompt("");
-    setAttachment(null);
+    setAttachments([]);
 
     try {
       await api.chatWithAgent(
         {
           messages: historyMessages,
-          attachments: currentAttachment
-            ? [{ imageBase64: currentAttachment.base64, mimeType: currentAttachment.mimeType }]
-            : undefined,
+          attachments: images.length > 0 ? images : undefined,
+          pdfs: pdfs.length > 0 ? pdfs : undefined,
           stream: true,
         },
         {
@@ -346,10 +403,10 @@ export function CmdKPaletteModal() {
             onDragLeave={() => setIsDragging(false)}
             onDrop={(e) => {
               e.preventDefault();
+              e.stopPropagation();
               setIsDragging(false);
-              const file = e.dataTransfer.files?.[0];
-              if (file && file.type.startsWith("image/")) {
-                void handleAttachFile(file);
+              if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                void handleAttachFiles(e.dataTransfer.files);
               }
             }}
           >
@@ -393,7 +450,7 @@ export function CmdKPaletteModal() {
             {isDragging ? (
               <div className="flex items-center justify-center gap-2 border-b border-accent/40 bg-accent-soft/40 px-4 py-3 text-xs font-medium text-accent-soft-foreground">
                 <ImagePlus className="size-4" />
-                松开即可将账单/VPS 截图交由 Agent 解析为待确认提案
+                松开即可将多张账单截图或 PDF 电子发票交由 Agent 解析为待确认提案
               </div>
             ) : null}
 
@@ -530,7 +587,7 @@ export function CmdKPaletteModal() {
                           Human-in-the-loop 多模态智能副驾
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-muted">
-                          支持自然语言查账、粘贴 VPS 开通邮件/付款账单文本、输入商家页面 URL 或直接拖入/粘贴截图。所有资产新增与修改均会先生成结构化 Diff 提案，经你确认后才会写入账本。
+                          支持自然语言查账、粘贴 VPS 开通邮件/付款账单文本、输入商家页面 URL，或同时拖入/粘贴多张截图与 PDF 电子发票（含纯图片扫描件自动渲染识别）。所有变更均会先生成结构化 Diff 提案，经你确认后才会写入账本。
                         </p>
                       </div>
 
@@ -562,12 +619,36 @@ export function CmdKPaletteModal() {
                               : "border border-border bg-surface text-foreground"
                           }`}
                         >
-                          {turn.attachmentUrl ? (
-                            <img
-                              src={turn.attachmentUrl}
-                              alt="上传截图"
-                              className="mb-2 max-h-40 rounded-lg border border-white/20 object-contain"
-                            />
+                          {turn.attachments && turn.attachments.length > 0 ? (
+                            <div className="mb-2 flex flex-wrap gap-2">
+                              {turn.attachments.map((att) =>
+                                att.previewUrl ? (
+                                  <div
+                                    key={att.id}
+                                    className="relative overflow-hidden rounded-lg border border-white/20 bg-black/15"
+                                  >
+                                    <img
+                                      src={att.previewUrl}
+                                      alt={att.name}
+                                      className="max-h-28 max-w-40 object-contain"
+                                    />
+                                    {att.kind === "pdf" ? (
+                                      <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                                        PDF{att.pageCount ? ` · ${att.pageCount}P` : ""}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                ) : (
+                                  <div
+                                    key={att.id}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/15 px-2.5 py-1.5 text-xs"
+                                  >
+                                    <FileText className="size-3.5 shrink-0" />
+                                    <span className="max-w-44 truncate">{att.name}</span>
+                                  </div>
+                                ),
+                              )}
+                            </div>
                           ) : null}
                           <div className="flex items-center gap-2">
                             {turn.streaming && !turn.content ? <Spinner size="sm" /> : null}
@@ -696,28 +777,63 @@ export function CmdKPaletteModal() {
 
                 {/* Composer */}
                 <div className="border-t border-border bg-surface p-3">
-                  {attachment ? (
-                    <div className="mb-2 flex items-center justify-between rounded-xl border border-border bg-surface-secondary px-3 py-2">
-                      <div className="flex items-center gap-2.5">
-                        <img
-                          src={attachment.dataUrl}
-                          alt={attachment.name}
-                          className="size-10 rounded-lg object-cover"
-                        />
-                        <div className="text-xs">
-                          <div className="font-medium text-foreground">{attachment.name}</div>
-                          <div className="text-muted">已附带图片，可直接解析生成提案</div>
-                        </div>
+                  {attachments.length > 0 ? (
+                    <div className="mb-2 flex flex-col gap-1.5 rounded-xl border border-border bg-surface-secondary p-2">
+                      <div className="flex items-center justify-between px-1 text-[11px] text-muted">
+                        <span>
+                          已装填 {attachments.length} / {MAX_MULTIMODAL_ATTACHMENTS} 个附件（可继续拖入或 Ctrl+V 追加）
+                        </span>
+                        {attachments.length > 1 ? (
+                          <button
+                            type="button"
+                            onClick={() => setAttachments([])}
+                            className="cursor-pointer text-muted hover:text-foreground"
+                          >
+                            清空附件
+                          </button>
+                        ) : null}
                       </div>
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="ghost"
-                        aria-label="移除图片"
-                        onPress={() => setAttachment(null)}
-                      >
-                        <X className="size-4" />
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        {attachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="flex items-center gap-2 rounded-lg border border-border bg-surface py-1.5 pr-1.5 pl-2"
+                          >
+                            {att.dataUrl ? (
+                              <img
+                                src={att.dataUrl}
+                                alt={att.name}
+                                className="size-9 shrink-0 rounded-md border border-border/60 object-cover"
+                              />
+                            ) : (
+                              <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
+                                <FileText className="size-4" />
+                              </div>
+                            )}
+                            <div className="max-w-44 min-w-0 text-xs">
+                              <div className="truncate font-medium text-foreground">{att.name}</div>
+                              <div className="truncate text-[10px] text-muted">
+                                {att.kind === "pdf"
+                                  ? att.renderedPages?.length
+                                    ? `扫描 PDF · 已转 ${att.renderedPages.length} 页图像`
+                                    : `PDF 账单${att.pageCount ? ` · ${att.pageCount} 页` : ""}`
+                                  : "图片截图"}
+                              </div>
+                            </div>
+                            <Button
+                              isIconOnly
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`移除附件 ${att.name}`}
+                              onPress={() =>
+                                setAttachments((prev) => prev.filter((item) => item.id !== att.id))
+                              }
+                            >
+                              <X className="size-3.5" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ) : null}
 
@@ -750,16 +866,16 @@ export function CmdKPaletteModal() {
                       fullWidth
                       variant="secondary"
                       rows={2}
-                      placeholder="输入问题、粘贴账单/买鸡信息，或 Ctrl+V 直接粘贴截图... (Enter 发送，Shift+Enter 换行)"
+                      placeholder="输入问题、粘贴账单/买鸡信息，或连续 Ctrl+V 粘贴多张截图 / 上传 PDF 账单... (Enter 发送，Shift+Enter 换行)"
                       value={prompt}
                       onChange={(e) => setPrompt(e.target.value)}
                       onPaste={(e) => {
-                        const file = Array.from(e.clipboardData.files).find((f) =>
-                          f.type.startsWith("image/"),
+                        const pastedFiles = Array.from(e.clipboardData.files).filter(
+                          isSupportedMultimodalFile,
                         );
-                        if (file) {
+                        if (pastedFiles.length > 0) {
                           e.preventDefault();
-                          void handleAttachFile(file);
+                          void handleAttachFiles(pastedFiles);
                         }
                       }}
                       onKeyDown={(e) => {
@@ -775,21 +891,30 @@ export function CmdKPaletteModal() {
                         <input
                           ref={fileInputRef}
                           type="file"
-                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          multiple
+                          accept={ACCEPT_MULTIMODAL_FILES}
                           className="hidden"
                           onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) void handleAttachFile(f);
+                            if (e.target.files && e.target.files.length > 0) {
+                              void handleAttachFiles(e.target.files);
+                            }
                             e.target.value = "";
                           }}
                         />
                         <Button
                           size="sm"
                           variant="tertiary"
+                          isDisabled={
+                            isParsingFiles || attachments.length >= MAX_MULTIMODAL_ATTACHMENTS
+                          }
                           onPress={() => fileInputRef.current?.click()}
                         >
-                          <Paperclip className="size-3.5" />
-                          上传截图
+                          {isParsingFiles ? (
+                            <Spinner color="current" size="sm" />
+                          ) : (
+                            <Paperclip className="size-3.5" />
+                          )}
+                          上传图片 / PDF
                         </Button>
                         <Button
                           size="sm"
@@ -802,7 +927,11 @@ export function CmdKPaletteModal() {
                         <Button
                           size="sm"
                           variant="tertiary"
-                          isDisabled={isSending || (!prompt.trim() && !attachment && !urlInput.trim())}
+                          isDisabled={
+                            isSending ||
+                            isParsingFiles ||
+                            (!prompt.trim() && attachments.length === 0 && !urlInput.trim())
+                          }
                           onPress={() => void handleDirectIngest()}
                         >
                           <Sparkles className="size-3.5" />
@@ -826,7 +955,10 @@ export function CmdKPaletteModal() {
                           size="sm"
                           variant="primary"
                           isPending={isSending}
-                          isDisabled={!prompt.trim() && !attachment && !urlInput.trim()}
+                          isDisabled={
+                            isParsingFiles ||
+                            (!prompt.trim() && attachments.length === 0 && !urlInput.trim())
+                          }
                           onPress={() => void handleChatSend()}
                         >
                           {({ isPending }) => (

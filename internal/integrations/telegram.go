@@ -508,13 +508,83 @@ func (s *TelegramService) registerHandlers(bot *tele.Bot) {
 
 		b64 := base64.StdEncoding.EncodeToString(rawBytes)
 		props, err := s.agent.IngestMultimodal(context.Background(), userID, agent.IngestInput{
-			Source:      "telegram",
-			Text:        c.Message().Caption,
-			ImageBase64: b64,
-			MIMEType:    "image/jpeg",
+			Source: "telegram",
+			Text:   c.Message().Caption,
+			Images: []agent.ChatAttachment{
+				{ImageBase64: b64, MIMEType: "image/jpeg"},
+			},
 		})
 		if err != nil {
 			return c.Send("解析图片失败：" + err.Error())
+		}
+		return sendProposalsToTelegram(c, props)
+	})
+
+	bot.Handle(tele.OnDocument, func(c tele.Context) error {
+		userID, err := s.resolveBoundUserID(context.Background(), strconv.FormatInt(c.Chat().ID, 10))
+		if err != nil {
+			return c.Send("请先发送 `/bind <绑定码>` 绑定账号后再转发 PDF 账单或原图文件。")
+		}
+		doc := c.Message().Document
+		if doc == nil {
+			return nil
+		}
+		fileName := strings.TrimSpace(doc.FileName)
+		lowerName := strings.ToLower(fileName)
+		mimeType := strings.ToLower(strings.TrimSpace(doc.MIME))
+
+		isPDF := mimeType == "application/pdf" || strings.HasSuffix(lowerName, ".pdf")
+		isImage := mimeType == "image/png" || mimeType == "image/jpeg" || mimeType == "image/webp" || mimeType == "image/gif" ||
+			strings.HasSuffix(lowerName, ".png") || strings.HasSuffix(lowerName, ".jpg") || strings.HasSuffix(lowerName, ".jpeg") || strings.HasSuffix(lowerName, ".webp")
+
+		if !isPDF && !isImage {
+			return c.Send("暂仅支持识别 PDF 电子账单（.pdf）或图片原图文件（PNG / JPG / WebP）。")
+		}
+		const maxDocBytes = 15 * 1024 * 1024
+		if doc.FileSize > maxDocBytes {
+			return c.Send("账单附件大小不能超过 15 MiB。")
+		}
+
+		rc, err := bot.File(&doc.File)
+		if err != nil {
+			return c.Send("下载附件失败：" + err.Error())
+		}
+		rawBytes, rErr := io.ReadAll(io.LimitReader(rc, maxDocBytes+1))
+		_ = rc.Close()
+		if rErr != nil {
+			return c.Send("读取附件失败：" + rErr.Error())
+		}
+		if len(rawBytes) > maxDocBytes {
+			return c.Send("账单附件大小不能超过 15 MiB。")
+		}
+
+		b64 := base64.StdEncoding.EncodeToString(rawBytes)
+		ingestIn := agent.IngestInput{
+			Source: "telegram",
+			Text:   c.Message().Caption,
+		}
+		if isPDF {
+			ingestIn.PDFs = []agent.PDFAttachment{
+				{Name: fileName, Base64: b64},
+			}
+		} else {
+			resolvedMime := mimeType
+			if !strings.HasPrefix(resolvedMime, "image/") {
+				resolvedMime = "image/png"
+				if strings.HasSuffix(lowerName, ".jpg") || strings.HasSuffix(lowerName, ".jpeg") {
+					resolvedMime = "image/jpeg"
+				} else if strings.HasSuffix(lowerName, ".webp") {
+					resolvedMime = "image/webp"
+				}
+			}
+			ingestIn.Images = []agent.ChatAttachment{
+				{Name: fileName, ImageBase64: b64, MIMEType: resolvedMime},
+			}
+		}
+
+		props, err := s.agent.IngestMultimodal(context.Background(), userID, ingestIn)
+		if err != nil {
+			return c.Send("解析账单附件失败：" + err.Error())
 		}
 		return sendProposalsToTelegram(c, props)
 	})
