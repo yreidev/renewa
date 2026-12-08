@@ -12,7 +12,7 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const { theme, resolvedTheme, setTheme } = useTheme("system");
+  const { theme, resolvedTheme, setTheme } = useTheme("light");
 
   return (
     <ThemeContext.Provider

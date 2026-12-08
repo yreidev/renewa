@@ -11,7 +11,7 @@ import {
 } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogIn, Sparkles, Wand2 } from "lucide-react";
+import { LogIn, Wand2 } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
@@ -51,11 +51,14 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground shadow-md">
-            <Sparkles className="size-6" />
+          <div className="braun-keycap mb-3 flex size-12 items-center justify-center rounded-xl font-mono text-sm font-bold">
+            RN
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">登录 Renewa</h1>
-          <p className="mt-1 text-sm text-muted">智能订阅、VPS 与域名资产管理平台</p>
+          <div className="font-mono text-xs tracking-wider text-muted">
+            RENEWA // FIELD PASSBOOK
+          </div>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">登录资产票夹</h1>
+          <p className="mt-1 text-sm text-muted">智能订阅、VPS 二手残值与域名资产账本</p>
         </div>
 
         {systemStatus?.demoMode ? (
@@ -64,7 +67,7 @@ export function LoginPage() {
             <Alert.Content>
               <Alert.Title className="text-xs">在线演示实例已开启</Alert.Title>
               <Alert.Description className="text-xs">
-                点击右侧一键填入内置演示账号并登录体验完整 Bento 看板、VPS 剩余价值与 Agent 提案。
+                点击右侧一键填入内置演示账号，体验博朗机械表盘、齿孔撕票卡包与 Agent 待盖章副券。
               </Alert.Description>
             </Alert.Content>
             <Button size="sm" variant="primary" onPress={handleDemoFill}>

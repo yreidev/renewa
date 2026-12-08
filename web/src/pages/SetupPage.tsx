@@ -89,7 +89,7 @@ export function SetupPage() {
               <TextField fullWidth isRequired value={password} onChange={setPassword}>
                 <Label>登录密码</Label>
                 <Input type="password" variant="secondary" placeholder="至少 8 位字符" />
-                <Description>密码使用 Node 原生 scrypt 加盐哈希存储</Description>
+                <Description>密码使用 scrypt 加盐哈希本地加密存储</Description>
               </TextField>
 
               <div className="grid gap-3 sm:grid-cols-2">

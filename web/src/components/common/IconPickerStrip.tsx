@@ -101,9 +101,9 @@ export function IconPickerStrip({
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-surface-secondary/35 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+        <div className="flex items-center gap-1.5 font-mono text-xs font-medium text-foreground">
           <Sparkles className="size-3.5 text-accent" />
-          <span>{compact ? "AI 推荐图标（确认入库时自动存到本地）" : "品牌图标选择（自动存到本地）"}</span>
+          <span>{compact ? "图标键帽落盘（盖章入库时自动持久化至本地）" : "品牌图标键帽（保存时自动持久化至本地）"}</span>
         </div>
         {!readOnly ? (
           <div className="flex flex-wrap items-center gap-1.5">

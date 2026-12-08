@@ -1,9 +1,127 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
-:root {
+/* 04×07 Fusion Theme: Braun Anodized Instrument × Tactile Perforated Passbook */
+:root,
+[data-theme="light"] {
   --tooltip-delay: 220ms;
   --tooltip-close-delay: 120ms;
+
+  --background: #f6f3ec;
+  --foreground: #1c1b18;
+
+  --surface: #fdfcf8;
+  --surface-foreground: #1c1b18;
+  --surface-secondary: #ece7dc;
+  --surface-secondary-foreground: #1c1b18;
+  --surface-tertiary: #e2dcd0;
+  --surface-tertiary-foreground: #1c1b18;
+
+  --overlay: #fdfcf8;
+  --overlay-foreground: #1c1b18;
+
+  --default: #eae4d8;
+  --default-foreground: #1c1b18;
+
+  --muted: #545049;
+
+  --accent: #b83b00;
+  --accent-foreground: #ffffff;
+
+  --success: #14633a;
+  --success-foreground: #ffffff;
+
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+
+  --danger: #b91c1c;
+  --danger-foreground: #ffffff;
+
+  --segment: #fdfcf8;
+  --segment-foreground: #1c1b18;
+
+  --field-background: #fdfcf8;
+  --field-foreground: #1c1b18;
+  --field-placeholder: #6b665e;
+
+  --border: #d8d2c5;
+  --separator: #ddd7ca;
+  --focus: #b83b00;
+  --link: #b83b00;
+
+  --surface-shadow: 0 1px 2px 0 rgba(28, 27, 24, 0.04);
+
+  /* Custom 04×07 Tactile Hardware & Ticket Stock Tokens */
+  --signal-orange: #ff6b1a;
+  --signal-orange-ink: #1c1b18;
+  --pass-anodized: #1d2025;
+  --pass-anodized-ink: #f5f3ed;
+  --pass-anodized-muted: #aab2be;
+  --pass-anodized-lcd: #121418;
+  --pass-coral: #fceae3;
+  --pass-mint: #e4f0e8;
+  --pass-ivory: #efe9dc;
+  --pass-lcd: rgba(253, 252, 248, 0.68);
+  --tick-empty: #e4dfd3;
+  --tick-past: #b8b2a5;
+}
+
+.dark,
+[data-theme="dark"] {
+  --background: #131518;
+  --foreground: #f3f1ec;
+
+  --surface: #1b1e23;
+  --surface-foreground: #f3f1ec;
+  --surface-secondary: #242830;
+  --surface-secondary-foreground: #f3f1ec;
+  --surface-tertiary: #2c313b;
+  --surface-tertiary-foreground: #f3f1ec;
+
+  --overlay: #1f2329;
+  --overlay-foreground: #f3f1ec;
+
+  --default: #262a32;
+  --default-foreground: #f3f1ec;
+
+  --muted: #9ea6b2;
+
+  --accent: #ff7a2f;
+  --accent-foreground: #131518;
+
+  --success: #34d399;
+  --success-foreground: #131518;
+
+  --warning: #fbbf24;
+  --warning-foreground: #131518;
+
+  --danger: #f87171;
+  --danger-foreground: #131518;
+
+  --segment: #2a2f39;
+  --segment-foreground: #f3f1ec;
+
+  --field-background: #22262e;
+  --field-foreground: #f3f1ec;
+  --field-placeholder: #8e96a3;
+
+  --border: #2c313b;
+  --separator: #282d36;
+  --focus: #ff7a2f;
+  --link: #ff7a2f;
+
+  --signal-orange: #ff6b1a;
+  --signal-orange-ink: #131518;
+  --pass-anodized: #21252d;
+  --pass-anodized-ink: #f5f3ed;
+  --pass-anodized-muted: #a6afbd;
+  --pass-anodized-lcd: #15181d;
+  --pass-coral: #2d1c19;
+  --pass-mint: #172820;
+  --pass-ivory: #23211c;
+  --pass-lcd: rgba(19, 21, 24, 0.52);
+  --tick-empty: #252932;
+  --tick-past: #434a57;
 }
 
 @layer base {
@@ -14,7 +132,24 @@
   }
 
   body {
+    font-family:
+      "Inter",
+      "PingFang SC",
+      "Hiragino Sans GB",
+      "Noto Sans CJK SC",
+      "Microsoft YaHei",
+      system-ui,
+      sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  .font-mono {
+    font-family:
+      "JetBrains Mono",
+      "SFMono-Regular",
+      "Cascadia Mono",
+      Consolas,
+      monospace;
   }
 }
 
@@ -34,5 +169,87 @@
   .privacy-blur {
     filter: blur(5px);
     user-select: none;
+  }
+
+  /* Braun Signal-Orange Tactile Keycap */
+  .braun-keycap {
+    background-color: var(--signal-orange);
+    color: var(--signal-orange-ink);
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+  }
+  .braun-keycap:hover {
+    filter: brightness(1.04);
+  }
+  .braun-keycap:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+  }
+
+  /* Perforated Tear-Off Stub with Semicircular Punch Notches */
+  .pass-stub-divider {
+    position: relative;
+    border-top: 1.5px dashed rgba(28, 27, 24, 0.22);
+  }
+  .dark .pass-stub-divider,
+  [data-theme="dark"] .pass-stub-divider,
+  .pass-stock-anodized .pass-stub-divider {
+    border-color: rgba(245, 243, 237, 0.22);
+  }
+
+  @media (min-width: 640px) {
+    .pass-stub-divider {
+      border-top: 0;
+      border-left: 1.5px dashed rgba(28, 27, 24, 0.22);
+    }
+    .dark .pass-stub-divider,
+    [data-theme="dark"] .pass-stub-divider,
+    .pass-stock-anodized .pass-stub-divider {
+      border-left-color: rgba(245, 243, 237, 0.22);
+    }
+    .pass-stub-divider::before,
+    .pass-stub-divider::after {
+      content: "";
+      position: absolute;
+      left: -9px;
+      width: 17px;
+      height: 17px;
+      border-radius: 9999px;
+      background-color: var(--background);
+      pointer-events: none;
+    }
+    .pass-stub-divider::before {
+      top: -9px;
+    }
+    .pass-stub-divider::after {
+      bottom: -9px;
+    }
+  }
+
+  /* Dyed Ticket Stocks */
+  .pass-stock-anodized {
+    background-color: var(--pass-anodized);
+    color: var(--pass-anodized-ink);
+  }
+  .pass-stock-coral {
+    background-color: var(--pass-coral);
+    color: var(--foreground);
+  }
+  .pass-stock-mint {
+    background-color: var(--pass-mint);
+    color: var(--foreground);
+  }
+  .pass-stock-ivory {
+    background-color: var(--pass-ivory);
+    color: var(--foreground);
+  }
+
+  /* Recessed Hardware Parameter LCD Window */
+  .pass-lcd-window {
+    background-color: var(--pass-lcd);
+    border-radius: 0.45rem;
+  }
+  .pass-stock-anodized .pass-lcd-window {
+    background-color: var(--pass-anodized-lcd);
+    color: var(--pass-anodized-ink);
   }
 }

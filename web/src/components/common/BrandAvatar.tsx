@@ -55,12 +55,11 @@ export function BrandAvatar({
       iconUrl.endsWith(".svg");
     return (
       <div
-        className={`${SIZE_CLASSES[size]} relative flex shrink-0 items-center justify-center overflow-hidden border shadow-xs ${
+        className={`${SIZE_CLASSES[size]} relative flex shrink-0 items-center justify-center overflow-hidden border bg-white/88 shadow-xs dark:bg-white/92 ${
           isManagedVector ? "p-1.5" : "p-1"
         }`}
         style={{
           borderColor: `${color}40`,
-          background: `linear-gradient(145deg, ${color}1c, ${color}0a)`,
         }}
         title={name}
       >

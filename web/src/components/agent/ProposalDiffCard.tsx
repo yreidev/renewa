@@ -329,7 +329,7 @@ export function ProposalDiffCard({
   return (
     <Card
       variant={compact ? "secondary" : "default"}
-      className="border border-border/80 transition-colors"
+      className="border border-border bg-surface-secondary/75 transition-colors"
     >
       <Card.Header className="flex flex-col gap-2 pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -501,13 +501,13 @@ export function ProposalDiffCard({
             >
               {({ isPending }) => (
                 <>
-                  {isPending ? (
-                    <Spinner color="current" size="sm" />
-                  ) : (
-                    <Check className="size-3.5" />
-                  )}
-                  确认入库
-                </>
+                   {isPending ? (
+                     <Spinner color="current" size="sm" />
+                   ) : (
+                     <Check className="size-3.5" />
+                   )}
+                   盖章入库
+                 </>
               )}
             </Button>
           </div>
