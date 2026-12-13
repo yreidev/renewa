@@ -9,7 +9,7 @@ import (
 )
 
 // DefaultVersion can be overridden at link time via -ldflags "-X github.com/renewa/renewa/internal/config.DefaultVersion=vX.Y.Z".
-var DefaultVersion = "0.2.5"
+var DefaultVersion = "0.2.6"
 
 // Config holds all runtime environment settings for Renewa.
 type Config struct {
