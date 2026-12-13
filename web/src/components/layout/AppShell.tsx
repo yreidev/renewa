@@ -29,8 +29,7 @@ import {
   Settings,
   Sun,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { CmdKPaletteModal } from "@/components/agent/CmdKPaletteModal";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import {
   filesToCmdKAttachments,
@@ -41,6 +40,12 @@ import { usePrivacy } from "@/contexts/privacy-context";
 import { useAppTheme, type AppThemeMode } from "@/contexts/theme-context";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
+
+const CmdKPaletteModal = lazy(() =>
+  import("@/components/agent/CmdKPaletteModal").then((m) => ({
+    default: m.CmdKPaletteModal,
+  })),
+);
 
 const NAV_ITEMS = [
   { to: "/", label: "首页概览", icon: LayoutDashboard, exact: true },
@@ -55,13 +60,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, systemStatus, logout } = useAuth();
   const { privacyMode, setPrivacyMode } = usePrivacy();
   const { theme, resolvedTheme, setTheme } = useAppTheme();
-  const { openSearch, openAgent } = useCmdK();
+  const { isOpen, openSearch, openAgent } = useCmdK();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [dropActive, setDropActive] = useState(false);
+  const [hasOpenedCmdK, setHasOpenedCmdK] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) setHasOpenedCmdK(true);
+  }, [isOpen]);
 
   const primaryCurrency = user?.primaryCurrency ?? "CNY";
 
@@ -464,7 +474,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       {/* Global ⌘K Multimodal Copilot */}
-      <CmdKPaletteModal />
+      {(isOpen || hasOpenedCmdK) && (
+        <Suspense fallback={null}>
+          <CmdKPaletteModal />
+        </Suspense>
+      )}
     </div>
   );
 }

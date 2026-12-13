@@ -6,22 +6,45 @@ import {
   Outlet,
   useNavigate,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
-import { AppShell } from "@/components/layout/AppShell";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "@/contexts/auth-context";
 import { CmdKProvider } from "@/contexts/cmdk-context";
-import { AssetDetailPage } from "@/pages/AssetDetailPage";
-import { AssetsPage } from "@/pages/AssetsPage";
-import { CalendarPage } from "@/pages/CalendarPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { InboxPage } from "@/pages/InboxPage";
-import { LoginPage } from "@/pages/LoginPage";
-import { PublicStatusWallPage } from "@/pages/PublicStatusWallPage";
-import { PublicVpsCardPage } from "@/pages/PublicVpsCardPage";
-import { PulsePage } from "@/pages/PulsePage";
-import { RegisterPage } from "@/pages/RegisterPage";
-import { SettingsPage } from "@/pages/SettingsPage";
-import { SetupPage } from "@/pages/SetupPage";
+
+const AppShell = lazy(() =>
+  import("@/components/layout/AppShell").then((m) => ({ default: m.AppShell })),
+);
+const SetupPage = lazy(() => import("@/pages/SetupPage").then((m) => ({ default: m.SetupPage })));
+const LoginPage = lazy(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(
+  () => import("@/pages/RegisterPage").then((m) => ({ default: m.RegisterPage })),
+);
+const PublicStatusWallPage = lazy(
+  () =>
+    import("@/pages/PublicStatusWallPage").then((m) => ({
+      default: m.PublicStatusWallPage,
+    })),
+);
+const PublicVpsCardPage = lazy(
+  () =>
+    import("@/pages/PublicVpsCardPage").then((m) => ({
+      default: m.PublicVpsCardPage,
+    })),
+);
+const DashboardPage = lazy(
+  () => import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const AssetsPage = lazy(() => import("@/pages/AssetsPage").then((m) => ({ default: m.AssetsPage })));
+const AssetDetailPage = lazy(
+  () => import("@/pages/AssetDetailPage").then((m) => ({ default: m.AssetDetailPage })),
+);
+const CalendarPage = lazy(
+  () => import("@/pages/CalendarPage").then((m) => ({ default: m.CalendarPage })),
+);
+const PulsePage = lazy(() => import("@/pages/PulsePage").then((m) => ({ default: m.PulsePage })));
+const InboxPage = lazy(() => import("@/pages/InboxPage").then((m) => ({ default: m.InboxPage })));
+const SettingsPage = lazy(
+  () => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 function FullscreenLoading() {
   return (
@@ -30,6 +53,10 @@ function FullscreenLoading() {
       <span className="text-xs text-muted">正在加载 Renewa...</span>
     </div>
   );
+}
+
+function PageLoading({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<FullscreenLoading />}>{children}</Suspense>;
 }
 
 function ProtectedShell({ children }: { children: ReactNode }) {
@@ -51,7 +78,11 @@ function ProtectedShell({ children }: { children: ReactNode }) {
     return <FullscreenLoading />;
   }
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <Suspense fallback={<FullscreenLoading />}>
+      <AppShell>{children}</AppShell>
+    </Suspense>
+  );
 }
 
 function AuthPageGuard({
@@ -103,7 +134,9 @@ const setupRoute = createRoute({
   path: "/setup",
   component: () => (
     <AuthPageGuard mode="setup">
-      <SetupPage />
+      <PageLoading>
+        <SetupPage />
+      </PageLoading>
     </AuthPageGuard>
   ),
 });
@@ -113,7 +146,9 @@ const loginRoute = createRoute({
   path: "/login",
   component: () => (
     <AuthPageGuard mode="login">
-      <LoginPage />
+      <PageLoading>
+        <LoginPage />
+      </PageLoading>
     </AuthPageGuard>
   ),
 });
@@ -123,7 +158,9 @@ const registerRoute = createRoute({
   path: "/register",
   component: () => (
     <AuthPageGuard mode="register">
-      <RegisterPage />
+      <PageLoading>
+        <RegisterPage />
+      </PageLoading>
     </AuthPageGuard>
   ),
 });
@@ -133,7 +170,11 @@ const publicWallRoute = createRoute({
   path: "/s/$slug",
   component: function PublicWallRouteComponent() {
     const { slug } = publicWallRoute.useParams();
-    return <PublicStatusWallPage slug={slug} />;
+    return (
+      <PageLoading>
+        <PublicStatusWallPage slug={slug} />
+      </PageLoading>
+    );
   },
 });
 
@@ -142,7 +183,11 @@ const publicCardRoute = createRoute({
   path: "/card/$slug",
   component: function PublicCardRouteComponent() {
     const { slug } = publicCardRoute.useParams();
-    return <PublicVpsCardPage slug={slug} />;
+    return (
+      <PageLoading>
+        <PublicVpsCardPage slug={slug} />
+      </PageLoading>
+    );
   },
 });
 
@@ -151,7 +196,9 @@ const dashboardRoute = createRoute({
   path: "/",
   component: () => (
     <ProtectedShell>
-      <DashboardPage />
+      <PageLoading>
+        <DashboardPage />
+      </PageLoading>
     </ProtectedShell>
   ),
 });
@@ -161,7 +208,9 @@ const assetsRoute = createRoute({
   path: "/assets",
   component: () => (
     <ProtectedShell>
-      <AssetsPage />
+      <PageLoading>
+        <AssetsPage />
+      </PageLoading>
     </ProtectedShell>
   ),
 });
@@ -173,7 +222,9 @@ const assetDetailRoute = createRoute({
     const { assetId } = assetDetailRoute.useParams();
     return (
       <ProtectedShell>
-        <AssetDetailPage assetId={assetId} />
+        <PageLoading>
+          <AssetDetailPage assetId={assetId} />
+        </PageLoading>
       </ProtectedShell>
     );
   },
@@ -184,7 +235,9 @@ const calendarRoute = createRoute({
   path: "/calendar",
   component: () => (
     <ProtectedShell>
-      <CalendarPage />
+      <PageLoading>
+        <CalendarPage />
+      </PageLoading>
     </ProtectedShell>
   ),
 });
@@ -194,7 +247,9 @@ const pulseRoute = createRoute({
   path: "/pulse",
   component: () => (
     <ProtectedShell>
-      <PulsePage />
+      <PageLoading>
+        <PulsePage />
+      </PageLoading>
     </ProtectedShell>
   ),
 });
@@ -204,7 +259,9 @@ const inboxRoute = createRoute({
   path: "/inbox",
   component: () => (
     <ProtectedShell>
-      <InboxPage />
+      <PageLoading>
+        <InboxPage />
+      </PageLoading>
     </ProtectedShell>
   ),
 });
@@ -214,7 +271,9 @@ const settingsRoute = createRoute({
   path: "/settings",
   component: () => (
     <ProtectedShell>
-      <SettingsPage />
+      <PageLoading>
+        <SettingsPage />
+      </PageLoading>
     </ProtectedShell>
   ),
 });
